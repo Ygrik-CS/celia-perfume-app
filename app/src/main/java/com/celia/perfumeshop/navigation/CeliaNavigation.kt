@@ -2,8 +2,8 @@ package com.celia.perfumeshop.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -11,7 +11,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.celia.perfumeshop.data.*
-import com.celia.perfumeshop.ui.theme.ui.screens.*
+import com.celia.perfumeshop.ui.screens.*
 import java.util.UUID
 
 sealed class CeliaRoute(val route: String) {
@@ -22,6 +22,7 @@ sealed class CeliaRoute(val route: String) {
     data object Catalog : CeliaRoute("catalog")
     data object Assistant : CeliaRoute("assistant")
     data object Cart : CeliaRoute("cart")
+    data object Thanks : CeliaRoute("thanks")
     data object Favorites : CeliaRoute("favorites")
     data object Profile : CeliaRoute("profile")
     data object Detail : CeliaRoute("detail/{perfumeId}") {
@@ -38,7 +39,7 @@ data class BottomNavItem(
 
 val celiaBottomNavItems = listOf(
     BottomNavItem(CeliaRoute.Home.route, "Главная", Icons.Outlined.Home),
-    BottomNavItem(CeliaRoute.Catalog.route, "Каталог", Icons.Outlined.GridView),
+    BottomNavItem(CeliaRoute.Catalog.route, "Каталог", Icons.Outlined.ManageSearch),
     BottomNavItem(CeliaRoute.Assistant.route, "Celia AI", Icons.Outlined.AutoAwesome),
     BottomNavItem(CeliaRoute.Cart.route, "Корзина", Icons.Outlined.ShoppingBag),
     BottomNavItem(CeliaRoute.Profile.route, "Профиль", Icons.Outlined.PersonOutline)
@@ -86,6 +87,11 @@ fun NavGraphBuilder.celiaNavGraph(
     composable(CeliaRoute.PreferenceQuiz.route) {
         PreferenceQuizScreen(
             initialProfile = getPreferences(),
+            onBackToHome = {
+                navController.navigate(CeliaRoute.Home.route) {
+                    popUpTo(CeliaRoute.PreferenceQuiz.route) { inclusive = true }
+                }
+            },
             onSaveAndContinue = { updated ->
                 onUpdatePreferences(updated.copy(quizCompleted = true))
                 navController.navigate(CeliaRoute.Home.route) {
@@ -100,10 +106,9 @@ fun NavGraphBuilder.celiaNavGraph(
             catalog = catalog,
             preferences = getPreferences(),
             favoriteIds = favoriteIds,
-            cartCount = cartItems.sumOf { it.quantity },
             onToggleFavorite = onToggleFavorite,
             onOpenPerfume = { id -> navController.navigate(CeliaRoute.Detail.createRoute(id)) },
-            onOpenCart = { navController.navigate(CeliaRoute.Cart.route) },
+            onOpenFavorites = { navController.navigate(CeliaRoute.Favorites.route) },
             onOpenAssistant = { navController.navigate(CeliaRoute.Assistant.route) },
             onOpenCatalog = { navController.navigate(CeliaRoute.Catalog.route) }
         )
@@ -112,7 +117,7 @@ fun NavGraphBuilder.celiaNavGraph(
     composable(CeliaRoute.Catalog.route) {
         CatalogAndFilterScreen(
             catalog = catalog,
-            allergies = getPreferences().allergies,
+            preferences = getPreferences(),
             favoriteIds = favoriteIds,
             onToggleFavorite = onToggleFavorite,
             onAddPerfumeToCatalog = { newPerfume -> catalog.add(0, newPerfume) },
@@ -155,7 +160,17 @@ fun NavGraphBuilder.celiaNavGraph(
                         )
                     )
                     cartItems.clear()
-                    navController.navigate(CeliaRoute.Profile.route)
+                    navController.navigate(CeliaRoute.Thanks.route)
+                }
+            }
+        )
+    }
+
+    composable(CeliaRoute.Thanks.route) {
+        OrderSuccessScreen(
+            onReturnHome = {
+                navController.navigate(CeliaRoute.Home.route) {
+                    popUpTo(CeliaRoute.Home.route) { inclusive = true }
                 }
             }
         )
@@ -165,7 +180,7 @@ fun NavGraphBuilder.celiaNavGraph(
         FavoritesScreen(
             perfumes = catalog.filter { favoriteIds.contains(it.id) },
             allergies = getPreferences().allergies,
-            onBackToProfile = { navController.popBackStack() },
+            onBack = { navController.popBackStack() },
             onToggleFavorite = onToggleFavorite,
             onOpenPerfume = { id -> navController.navigate(CeliaRoute.Detail.createRoute(id)) }
         )

@@ -1,37 +1,58 @@
-package com.celia.perfumeshop.ui.theme.ui.screens
+package com.celia.perfumeshop.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.NavHost
@@ -58,10 +79,7 @@ private data class AccountSessionData(
 fun CeliaAppRoot() {
     val navController = rememberNavController()
     val catalog = remember { mutableStateListOf<Perfume>().apply { addAll(CeliaCatalogData.perfumes) } }
-
-    val accountsStore = remember {
-        mutableStateMapOf<String, AccountSessionData>()
-    }
+    val accountsStore = remember { mutableStateMapOf<String, AccountSessionData>() }
 
     var isAuthenticated by remember { mutableStateOf(false) }
     var userName by remember { mutableStateOf("") }
@@ -78,7 +96,7 @@ fun CeliaAppRoot() {
         mutableStateListOf(
             ChatMessage(
                 id = "welcome",
-                text = "Привет! Я Celia — подскажу аромат под ваши предпочтения, аллергии и бюджет.",
+                text = "Привет! Я Celia AI — помогу подобрать парфюм под ваш тест, сезон, аллергены и бюджет.",
                 isFromUser = false,
                 recommendedPerfumes = catalog.take(2)
             )
@@ -117,29 +135,43 @@ fun CeliaAppRoot() {
     val showBottomBar = isAuthenticated && currentRoute in celiaBottomNavItems.map { it.route }
 
     Scaffold(
-        containerColor = CeliaComfortBg,
+        containerColor = CeliaBackgroundWhite,
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
-                    containerColor = CeliaSurfaceCard,
-                    tonalElevation = 2.dp
+                    containerColor = CeliaLavenderMain,
+                    tonalElevation = 0.dp
                 ) {
                     celiaBottomNavItems.forEach { item ->
                         val selected = currentRoute == item.route
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(CeliaRoute.Home.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                if (item.route == CeliaRoute.Home.route) {
+                                    navController.navigate(CeliaRoute.Home.route) {
+                                        popUpTo(navController.graph.startDestinationId) {
+                                            inclusive = false
+                                        }
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    navController.navigate(item.route) {
+                                        popUpTo(CeliaRoute.Home.route) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
                             },
                             icon = {
                                 if (item.route == CeliaRoute.Cart.route && cartItems.sumOf { it.quantity } > 0) {
                                     BadgedBox(
                                         badge = {
-                                            Badge(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight) {
+                                            Badge(
+                                                containerColor = CeliaVioletDeep,
+                                                contentColor = Color.White
+                                            ) {
                                                 Text("${cartItems.sumOf { it.quantity }}")
                                             }
                                         }
@@ -160,11 +192,11 @@ fun CeliaAppRoot() {
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = CeliaPlumDark,
-                                selectedTextColor = CeliaPlumDark,
-                                indicatorColor = CeliaRoseDust,
-                                unselectedIconColor = CeliaTextSecondary,
-                                unselectedTextColor = CeliaTextSecondary
+                                selectedIconColor = CeliaVioletDeep,
+                                selectedTextColor = CeliaIndigoText,
+                                indicatorColor = Color.White.copy(alpha = 0.45f),
+                                unselectedIconColor = Color.White,
+                                unselectedTextColor = Color.White
                             )
                         )
                     }
@@ -190,7 +222,7 @@ fun CeliaAppRoot() {
                     chatMessages.add(
                         ChatMessage(
                             id = UUID.randomUUID().toString(),
-                            text = "Обновила рекомендации по тесту (бюджет до ${updated.maxBudgetKzt} ₸):",
+                            text = "Обновила персональную подборку после теста (${updated.intensityResult}, до ${updated.maxBudgetKzt} ТГ):",
                             isFromUser = false,
                             recommendedPerfumes = freshRecs.take(2)
                         )
@@ -270,32 +302,68 @@ fun CeliaAppRoot() {
 }
 
 @Composable
+fun CeliaWaveCanvas(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 4.dp.toPx()
+        val waveColor = Color.White.copy(alpha = 0.28f)
+        for (i in -2..7) {
+            val offsetX = w * 0.17f * i
+            val path = Path().apply {
+                moveTo(offsetX - w * 0.15f, h)
+                cubicTo(
+                    offsetX + w * 0.05f, h * 0.65f,
+                    offsetX + w * 0.02f, h * 0.35f,
+                    offsetX + w * 0.32f, 0f
+                )
+            }
+            drawPath(path = path, color = waveColor, style = Stroke(width = strokeWidth))
+        }
+    }
+}
+
+@Composable
 fun CeliaBrandLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(id = R.drawable.celia_logo_rose),
         contentDescription = "Логотип Celia",
         contentScale = ContentScale.Crop,
-        modifier = modifier.clip(RoundedCornerShape(16.dp))
+        modifier = modifier
+            .clip(CircleShape)
+            .border(2.dp, Color.White.copy(alpha = 0.75f), CircleShape)
     )
 }
 
 @Composable
 fun SplashScreen(onFinish: () -> Unit) {
+    var showBrand by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
+        delay(450)
+        showBrand = true
         delay(1200)
         onFinish()
     }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CeliaPlumDark),
+            .background(CeliaSplashGradient),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CeliaBrandLogo(modifier = Modifier.size(120.dp))
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("Celia", fontFamily = FontFamily.Serif, fontSize = 38.sp, color = CeliaRoseLight)
-            Text("PERFUME STORE", letterSpacing = 3.sp, fontSize = 12.sp, color = CeliaRoseDust)
+        CeliaWaveCanvas(modifier = Modifier.fillMaxSize())
+        if (showBrand) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CeliaBrandLogo(modifier = Modifier.size(108.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Celia",
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CeliaIndigoText
+                )
+            }
         }
     }
 }
@@ -306,290 +374,515 @@ fun AuthScreen(onAuthSuccess: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var errorText by remember { mutableStateOf<String?>(null) }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var restoreInfo by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CeliaComfortBg)
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
+            .background(CeliaBackgroundWhite)
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CeliaBrandLogo(modifier = Modifier.size(72.dp))
-            Spacer(modifier = Modifier.width(14.dp))
-            Column {
-                Text("Celia", style = MaterialTheme.typography.headlineLarge)
-                Text("PERFUME STORE", style = MaterialTheme.typography.bodyMedium, letterSpacing = 2.sp)
-            }
-        }
-
+        Spacer(modifier = Modifier.height(24.dp))
+        CeliaBrandLogo(modifier = Modifier.size(84.dp))
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = if (isRegister) {
-                "Создайте аккаунт, чтобы сохранять тест предпочтений, аллергии, избранное и заказы."
-            } else {
-                "Войдите в аккаунт или зарегистрируйтесь, чтобы продолжить."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(bottom = 18.dp)
+            text = if (isRegister) "Sign up" else "Log in",
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            color = CeliaIndigoText
         )
 
-        if (isRegister) {
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text("Your name :", fontSize = 12.sp, color = CeliaTextSecondary)
+            Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = name,
                 onValueChange = {
                     name = it
-                    errorText = null
+                    nameError = null
                 },
-                label = { Text("Имя") },
                 singleLine = true,
+                isError = nameError != null,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = CeliaCardGray,
+                    focusedContainerColor = CeliaCardGray,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = CeliaLavenderMain,
+                    errorBorderColor = CeliaOldPriceRed
+                )
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            if (nameError != null) {
+                Text(
+                    text = nameError!!,
+                    color = CeliaOldPriceRed,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            if (isRegister) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("Your email :", fontSize = 12.sp, color = CeliaTextSecondary)
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        emailError = null
+                    },
+                    singleLine = true,
+                    isError = emailError != null,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = CeliaCardGray,
+                        focusedContainerColor = CeliaCardGray,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = CeliaLavenderMain,
+                        errorBorderColor = CeliaOldPriceRed
+                    )
+                )
+                if (emailError != null) {
+                    Text(
+                        text = emailError!!,
+                        color = CeliaOldPriceRed,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text("Your password :", fontSize = 12.sp, color = CeliaTextSecondary)
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = {
+                    password = it
+                    passwordError = null
+                },
+                singleLine = true,
+                isError = passwordError != null,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = null,
+                            tint = CeliaLavenderMain
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = CeliaCardGray,
+                    focusedContainerColor = CeliaCardGray,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = CeliaLavenderMain,
+                    errorBorderColor = CeliaOldPriceRed
+                )
+            )
+            if (passwordError != null) {
+                Text(
+                    text = passwordError!!,
+                    color = CeliaOldPriceRed,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
 
-        OutlinedTextField(
-            value = email,
-            onValueChange = {
-                email = it
-                errorText = null
-            },
-            label = { Text("Email") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = password,
-            onValueChange = {
-                password = it
-                errorText = null
-            },
-            label = { Text("Пароль") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        )
+        Spacer(modifier = Modifier.height(22.dp))
 
-        if (errorText != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = errorText!!, color = CeliaPlumSoft, style = MaterialTheme.typography.bodyMedium)
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
+        val isFormReady = name.isNotBlank() && password.length >= 4 && (!isRegister || "@" in email)
         Button(
             onClick = {
-                val cleanEmail = email.trim()
-                if (cleanEmail.isBlank() || "@" !in cleanEmail) {
-                    errorText = "Введите корректный email."
+                if (name.isBlank()) {
+                    nameError = "Empty name field"
+                    return@Button
+                }
+                if (isRegister && (email.isBlank() || "@" !in email)) {
+                    emailError = "Invalid email address"
                     return@Button
                 }
                 if (password.length < 4) {
-                    errorText = "Пароль должен содержать минимум 4 символа."
+                    passwordError = "Minimum 4 characters"
                     return@Button
                 }
-                if (isRegister && name.isBlank()) {
-                    errorText = "Укажите имя для регистрации."
-                    return@Button
-                }
-                onAuthSuccess(name.trim(), cleanEmail)
+                val resolvedEmail = if (isRegister) email.trim() else "${name.trim().lowercase().replace(" ", ".")}@celia.store"
+                onAuthSuccess(name.trim(), resolvedEmail)
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight)
+                .height(48.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isFormReady) CeliaVioletDeep else CeliaLavenderMain,
+                contentColor = if (isFormReady) Color.White else CeliaIndigoText
+            )
         ) {
             Text(
-                text = if (isRegister) "Зарегистрироваться" else "Войти",
-                color = CeliaRoseLight,
+                text = "Next",
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false
+                fontSize = 14.sp
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        TextButton(
-            onClick = {
-                isRegister = !isRegister
-                errorText = null
-            },
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) {
+        if (!isRegister) {
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = if (isRegister) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться",
-                color = CeliaPlumSoft,
-                fontWeight = FontWeight.Medium
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = CeliaTextSecondary, fontSize = 12.sp)) {
+                        append("Forgot your password? ")
+                    }
+                    withStyle(SpanStyle(color = CeliaVioletDeep, fontWeight = FontWeight.Medium, fontSize = 12.sp)) {
+                        append("Restore")
+                    }
+                },
+                modifier = Modifier.clickable {
+                    restoreInfo = "Код восстановления отправлен для пользователя ${name.ifBlank { "Celia" }}."
+                }
             )
+            if (restoreInfo != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(restoreInfo!!, color = CeliaSuccessGreen, fontSize = 12.sp)
+            }
         }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = CeliaTextSecondary, fontSize = 12.sp)) {
+                    append(if (isRegister) "Already have an account? " else "Don't have an account? ")
+                }
+                withStyle(SpanStyle(color = CeliaVioletDeep, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)) {
+                    append(if (isRegister) "Log in" else "Register")
+                }
+            },
+            modifier = Modifier
+                .padding(bottom = 12.dp)
+                .clickable {
+                    isRegister = !isRegister
+                    nameError = null
+                    emailError = null
+                    passwordError = null
+                    restoreInfo = null
+                }
+        )
     }
 }
 
 @Composable
 fun PreferenceQuizScreen(
     initialProfile: UserPreferencesProfile,
+    onBackToHome: () -> Unit,
     onSaveAndContinue: (UserPreferencesProfile) -> Unit
 ) {
-    var step by remember { mutableIntStateOf(0) }
-    var gender by remember { mutableStateOf(initialProfile.favoriteGender) }
-    val selectedFamilies = remember {
-        mutableStateListOf<String>().apply { addAll(initialProfile.favoriteFamilies) }
-    }
-    val selectedAllergies = remember {
-        mutableStateListOf<String>().apply { addAll(initialProfile.allergies) }
-    }
-    var budget by remember { mutableFloatStateOf(initialProfile.maxBudgetKzt.toFloat()) }
+    // step: -1 = стартовый экран ("Let's start the test?"), 0..4 = 5 вопросов, 5 = фиолетовый экран результата
+    var step by remember { mutableIntStateOf(-1) }
+    val selectedAnswers = remember { mutableStateMapOf<Int, Int>() }
 
-    val genders = listOf("Женские", "Мужские", "Унисекс")
+    data class QuizQuestion(
+        val title: String,
+        val options: List<String>
+    )
+
+    val questions = listOf(
+        QuizQuestion(
+            title = "Какое направление аромата вам ближе?",
+            options = listOf(
+                "Женственные сладкие и ванильные",
+                "Свежие цитрусовые и лёгкие",
+                "Глубокие древесные и унисекс",
+                "Насыщенные мужские и восточные"
+            )
+        ),
+        QuizQuestion(
+            title = "Какое семейство нот вы предпочитаете?",
+            options = listOf(
+                "Ванильные и карамельные",
+                "Фруктовые (груша, персик, инжир)",
+                "Цветочные (роза, пион, жасмин)",
+                "Древесные и пряные (сандал, кедр, уд)"
+            )
+        ),
+        QuizQuestion(
+            title = "Для какого времени суток и повода нужен аромат?",
+            options = listOf(
+                "На каждый день в офис или университет",
+                "Для прогулок и встреч с друзьями",
+                "Для особых вечеров и праздников",
+                "Универсальный аромат на любой случай"
+            )
+        ),
+        QuizQuestion(
+            title = "Какой бюджет вам комфортен?",
+            options = listOf(
+                "До 28 000 ТГ",
+                "До 35 000 ТГ",
+                "До 45 000 ТГ",
+                "До 60 000 ТГ (премиум сегмент)"
+            )
+        ),
+        QuizQuestion(
+            title = "Какие компоненты лучше исключить из-за чувствительности?",
+            options = listOf(
+                "Без ограничений (подходят все ноты)",
+                "Исключить яркую ваниль и корицу",
+                "Исключить тяжёлый уд и мускус",
+                "Исключить цитрусовые ноты"
+            )
+        )
+    )
+
+    fun buildProfileFromAnswers(): UserPreferencesProfile {
+        val gender = when (selectedAnswers[0]) {
+            0 -> "Женские"
+            2 -> "Унисекс"
+            3 -> "Мужские"
+            else -> "Унисекс"
+        }
+        val family = when (selectedAnswers[1]) {
+            0 -> setOf("Ванильные")
+            1 -> setOf("Фруктовые")
+            2 -> setOf("Цветочные")
+            3 -> setOf("Древесные", "Восточные")
+            else -> initialProfile.favoriteFamilies
+        }
+        val budget = when (selectedAnswers[3]) {
+            0 -> 28000
+            1 -> 35000
+            2 -> 45000
+            else -> 60000
+        }
+        val allergies = when (selectedAnswers[4]) {
+            1 -> setOf("Ваниль", "Корица")
+            2 -> setOf("Уд", "Мускус")
+            3 -> setOf("Цитрусы")
+            else -> emptySet()
+        }
+        val resultTitle = "${family.first()} • $gender"
+        val resultDesc = "Подборка сформирована по вашим ответам: сегмент «$gender», бюджет до $budget ТГ" +
+                if (allergies.isNotEmpty()) ", с исключением нот: ${allergies.joinToString()}." else "."
+
+        return UserPreferencesProfile(
+            favoriteGender = gender,
+            favoriteFamilies = family,
+            allergies = allergies,
+            maxBudgetKzt = budget,
+            intensityResult = resultTitle,
+            resultDescription = resultDesc,
+            quizCompleted = true
+        )
+    }
+
+    if (step == 5) {
+        val computedProfile = remember { buildProfileFromAnswers() }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CeliaResultGradient)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                IconButton(
+                    onClick = { step = 4 },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.2f))
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White)
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Your fragrance profile:",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 18.sp
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = computedProfile.intensityResult,
+                    color = Color.White,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = computedProfile.resultDescription,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp
+                )
+            }
+
+            Button(
+                onClick = { onSaveAndContinue(computedProfile) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White.copy(alpha = 0.28f),
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Choose fragrance", fontWeight = FontWeight.SemiBold)
+            }
+        }
+        return
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CeliaComfortBg)
-            .padding(22.dp),
+            .background(CeliaBackgroundWhite)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                repeat(3) { idx ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(if (idx <= step) CeliaPlumDark else CeliaRoseDust)
-                    )
-                }
-            }
-
-            Text("Слайд ${step + 1} из 3", style = MaterialTheme.typography.bodyMedium)
-
-            when (step) {
-                0 -> {
-                    Text("Настрой и сегмент", style = MaterialTheme.typography.headlineMedium)
-                    Text("Выберите пол аромата и комфортный бюджет в тенге.", style = MaterialTheme.typography.bodyMedium)
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(genders) { g ->
-                            FilterChip(
-                                selected = gender == g,
-                                onClick = { gender = g },
-                                label = { Text(g, maxLines = 1, softWrap = false) }
-                            )
-                        }
-                    }
-
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Бюджет до: ${budget.toInt()} ₸", style = MaterialTheme.typography.titleMedium)
-                            Slider(
-                                value = budget,
-                                onValueChange = { budget = it },
-                                valueRange = 20000f..60000f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = CeliaPlumDark,
-                                    activeTrackColor = CeliaPlumDark,
-                                    inactiveTrackColor = CeliaRoseDust
-                                )
-                            )
-                        }
-                    }
-                }
-
-                1 -> {
-                    Text("Любимые семейства", style = MaterialTheme.typography.headlineMedium)
-                    Text("Листайте варианты влево-вправо и выберите то, что откликается.", style = MaterialTheme.typography.bodyMedium)
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(CeliaCatalogData.availableFamilies) { fam ->
-                            val checked = fam in selectedFamilies
-                            FilterChip(
-                                selected = checked,
-                                onClick = {
-                                    if (checked) selectedFamilies.remove(fam) else selectedFamilies.add(fam)
-                                },
-                                label = { Text(fam, maxLines = 1, softWrap = false) }
-                            )
-                        }
-                    }
-                }
-
-                else -> {
-                    Text("Аллергии и ноты", style = MaterialTheme.typography.headlineMedium)
-                    Text("Отметьте компоненты, которые не подходят — мы скроем их из рекомендаций.", style = MaterialTheme.typography.bodyMedium)
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(CeliaCatalogData.availableAllergens) { alg ->
-                            val checked = alg in selectedAllergies
-                            FilterChip(
-                                selected = checked,
-                                onClick = {
-                                    if (checked) selectedAllergies.remove(alg) else selectedAllergies.add(alg)
-                                },
-                                label = { Text(alg, maxLines = 1, softWrap = false) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (step > 0) {
-                OutlinedButton(
-                    onClick = { step -= 1 },
+        if (step == -1) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Let's start the\nfragrance test?",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CeliaTextPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(28.dp))
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
+                        .size(190.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(CeliaCardGray),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Назад", color = CeliaPlumDark)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CeliaBrandLogo(modifier = Modifier.size(92.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(3) {
+                                Icon(Icons.Filled.Star, contentDescription = null, tint = CeliaLavenderMain, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
                 }
             }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Button(
+                    onClick = { step = 0 },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CeliaLavenderMain,
+                        contentColor = CeliaIndigoText
+                    )
+                ) {
+                    Text("Start", fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = onBackToHome) {
+                    Text("Skip to store", color = CeliaTextSecondary, fontSize = 12.sp)
+                }
+            }
+        } else {
+            val currentQuestion = questions[step]
+            val selectedOption = selectedAnswers[step]
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = { step -= 1 },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(CeliaCardGray)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaVioletDeep)
+                    }
+                    Text(
+                        text = "${step + 1}/5",
+                        fontWeight = FontWeight.Medium,
+                        color = CeliaTextSecondary,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.size(36.dp))
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+                Text(
+                    text = currentQuestion.title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CeliaTextPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(28.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    currentQuestion.options.forEachIndexed { idx, optionText ->
+                        val isSelected = selectedOption == idx
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { selectedAnswers[step] = idx },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) CeliaLavenderMain else CeliaCardGray
+                        ) {
+                            Text(
+                                text = optionText,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                                color = if (isSelected) CeliaIndigoText else CeliaTextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+
             Button(
                 onClick = {
-                    if (step < 2) {
+                    if (selectedOption != null) {
                         step += 1
-                    } else {
-                        onSaveAndContinue(
-                            UserPreferencesProfile(
-                                favoriteGender = gender,
-                                favoriteFamilies = selectedFamilies.toSet(),
-                                allergies = selectedAllergies.toSet(),
-                                maxBudgetKzt = budget.toInt(),
-                                quizCompleted = true
-                            )
-                        )
                     }
                 },
                 modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight)
-            ) {
-                Text(
-                    text = if (step < 2) "Далее" else "Подобрать ароматы",
-                    color = CeliaRoseLight,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedOption != null) CeliaVioletDeep else CeliaLavenderMain,
+                    contentColor = if (selectedOption != null) Color.White else CeliaIndigoText
                 )
+            ) {
+                Text("Next", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -600,149 +893,394 @@ fun HomeScreen(
     catalog: List<Perfume>,
     preferences: UserPreferencesProfile,
     favoriteIds: List<String>,
-    cartCount: Int,
     onToggleFavorite: (String) -> Unit,
     onOpenPerfume: (String) -> Unit,
-    onOpenCart: () -> Unit,
+    onOpenFavorites: () -> Unit,
     onOpenAssistant: () -> Unit,
     onOpenCatalog: () -> Unit
 ) {
-    val recommended = remember(catalog.toList(), preferences) {
-        CeliaCatalogData.getRecommendations(catalog, preferences)
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCity by remember { mutableStateOf("Almaty") }
+    var selectedCategoryCircle by remember { mutableStateOf<String?>(null) }
+
+    val recommended = remember(catalog.toList(), preferences, searchQuery, selectedCategoryCircle) {
+        CeliaCatalogData.getRecommendations(catalog, preferences).filter { item ->
+            val matchesSearch = searchQuery.isBlank() ||
+                    item.name.contains(searchQuery, ignoreCase = true) ||
+                    item.brand.contains(searchQuery, ignoreCase = true)
+            val matchesCat = selectedCategoryCircle == null ||
+                    item.gender == selectedCategoryCircle ||
+                    item.scentFamily == selectedCategoryCircle
+            matchesSearch && matchesCat
+        }
     }
+
+    val newProducts = recommended.take(4)
+    val bestSellers = recommended.drop(4).ifEmpty { catalog.filter { it.isBestSeller }.take(4) }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .background(CeliaBackgroundWhite),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Сиреневая волнистая шапка как в Figma
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .background(CeliaHeaderGradient)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CeliaBrandLogo(modifier = Modifier.size(50.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Celia", style = MaterialTheme.typography.headlineMedium)
-                        Text("Подобрано под ваш тест", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                IconButton(
-                    onClick = onOpenCart,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(CeliaRoseLight)
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (cartCount > 0) {
-                                Badge(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight) {
-                                    Text("$cartCount")
-                                }
+                CeliaWaveCanvas(modifier = Modifier.matchParentSize())
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable {
+                                selectedCity = if (selectedCity == "Almaty") "Astana" else "Almaty"
+                            }
+                        ) {
+                            Text(
+                                text = selectedCity,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IconButton(
+                                onClick = onOpenFavorites,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.25f))
+                            ) {
+                                Icon(Icons.Filled.Favorite, contentDescription = "Избранное", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = onOpenAssistant,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.25f))
+                            ) {
+                                Icon(Icons.Outlined.Notifications, contentDescription = "Уведомления", tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Поиск", color = CeliaTextSecondary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CeliaLavenderMain) },
+                        trailingIcon = {
+                            IconButton(onClick = onOpenAssistant) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = "Celia AI", tint = CeliaLavenderMain)
+                            }
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = Color.White,
+                            focusedContainerColor = Color.White,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedBorderColor = CeliaVioletDeep
+                        )
+                    )
+                }
+            }
+        }
+
+        // Special offers (BLACK FRIDAY)
+        item {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Special offers", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = CeliaTextPrimary)
+                    Text(
+                        text = "see all",
+                        fontSize = 12.sp,
+                        color = CeliaTextSecondary,
+                        modifier = Modifier.clickable { onOpenCatalog() }
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenCatalog() }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.ShoppingBag, contentDescription = "Корзина", tint = CeliaPlumDark)
+                        Image(
+                            painter = painterResource(id = R.drawable.perfume_nectar_lumiere),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(150.dp)
+                                .height(104.dp)
+                        )
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text("BLACK\nFRIDAY", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 20.sp, color = CeliaTextPrimary)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Discounts of 20%\non all products", fontSize = 11.sp, color = CeliaTextSecondary, lineHeight = 14.sp)
+                        }
                     }
                 }
             }
         }
 
+        // Круглые категории как в Figma
+        item {
+            val circleCategories = listOf(
+                Triple("Women", "Женские", R.drawable.perfume_velvet_rose),
+                Triple("Men", "Мужские", R.drawable.perfume_noir_oud),
+                Triple("Unisex", "Унисекс", R.drawable.perfume_santal_silk),
+                Triple("Floral", "Цветочные", R.drawable.perfume_peony_blush),
+                Triple("Fresh", "Свежие", R.drawable.perfume_celeste_neroli)
+            )
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text("Categories:", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = CeliaTextPrimary)
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    circleCategories.forEach { (label, filterVal, imgRes) ->
+                        val active = selectedCategoryCircle == filterVal
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable {
+                                selectedCategoryCircle = if (active) null else filterVal
+                            }
+                        ) {
+                            Image(
+                                painter = painterResource(id = imgRes),
+                                contentDescription = label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .border(
+                                        width = if (active) 2.5.dp else 1.5.dp,
+                                        color = if (active) CeliaVioletDeep else CeliaLavenderMain,
+                                        shape = CircleShape
+                                    )
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                color = if (active) CeliaVioletDeep else CeliaTextSecondary,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // New: 2x2 grid
+        item {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text("New:", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = CeliaTextPrimary)
+                Spacer(modifier = Modifier.height(10.dp))
+                PerfumeGridRows(
+                    items = newProducts,
+                    favoriteIds = favoriteIds,
+                    onToggleFavorite = onToggleFavorite,
+                    onOpenPerfume = onOpenPerfume
+                )
+            }
+        }
+
+        // BEST SELLERS banner
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
-                border = BorderStroke(1.dp, CeliaRoseDust),
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clickable { onOpenCatalog() }
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Рекомендации по вашему тесту", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        "${preferences.favoriteGender} • До ${preferences.maxBudgetKzt} ₸ • Аллергенов исключено: ${preferences.allergies.size}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onOpenAssistant,
-                            colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Спросить Celia", color = CeliaRoseLight, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                        }
-                        OutlinedButton(
-                            onClick = onOpenCatalog,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, CeliaPlumSoft)
-                        ) {
-                            Text("Каталог", color = CeliaPlumDark, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("BEST\nSELLERS", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, lineHeight = 20.sp, color = CeliaTextPrimary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("View more »", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = CeliaTextPrimary)
                     }
+                    Image(
+                        painter = painterResource(id = R.drawable.perfume_peony_blush),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(160.dp)
+                            .height(100.dp)
+                    )
                 }
             }
         }
 
+        // Best sellers 2x2 grid
         item {
-            Text("Подходящие духи из ассортимента", style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                PerfumeGridRows(
+                    items = bestSellers,
+                    favoriteIds = favoriteIds,
+                    onToggleFavorite = onToggleFavorite,
+                    onOpenPerfume = onOpenPerfume
+                )
+            }
         }
+    }
+}
 
-        items(recommended, key = { it.id }) { perfume ->
-            PerfumeCatalogCard(
-                perfume = perfume,
-                hasAllergyWarning = false,
-                isFavorite = favoriteIds.contains(perfume.id),
-                onToggleFavorite = { onToggleFavorite(perfume.id) },
-                onClick = { onOpenPerfume(perfume.id) }
-            )
+@Composable
+private fun PerfumeGridRows(
+    items: List<Perfume>,
+    favoriteIds: List<String>,
+    onToggleFavorite: (String) -> Unit,
+    onOpenPerfume: (String) -> Unit
+) {
+    val rows = items.chunked(2)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                rowItems.forEach { perfume ->
+                    PerfumeGridCard(
+                        perfume = perfume,
+                        isFavorite = favoriteIds.contains(perfume.id),
+                        onToggleFavorite = { onToggleFavorite(perfume.id) },
+                        onClick = { onOpenPerfume(perfume.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
+    }
+}
+
+@Composable
+fun PerfumeGridCard(
+    perfume: Perfume,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(165.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(CeliaCardGray)
+        ) {
+            Image(
+                painter = painterResource(id = perfume.imageRes),
+                contentDescription = perfume.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(32.dp)
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = "Избранное",
+                    tint = if (isFavorite) CeliaVioletDeep else CeliaLavenderMain,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = perfume.brand,
+            fontSize = 11.sp,
+            color = CeliaTextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = perfume.name,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = CeliaTextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "${perfume.priceKzt} ТГ",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = CeliaTextPrimary
+        )
     }
 }
 
 @Composable
 fun CatalogAndFilterScreen(
     catalog: List<Perfume>,
-    allergies: Set<String>,
+    preferences: UserPreferencesProfile,
     favoriteIds: List<String>,
     onToggleFavorite: (String) -> Unit,
     onAddPerfumeToCatalog: (Perfume) -> Unit,
     onOpenPerfume: (String) -> Unit
 ) {
+    var selectedSection by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedGender by remember { mutableStateOf("Все") }
-    var selectedFamily by remember { mutableStateOf("Все") }
-    var selectedCategory by remember { mutableStateOf("Все") }
-    var maxPrice by remember { mutableFloatStateOf(60000f) }
     var showFilters by remember { mutableStateOf(false) }
+    var maxBudget by remember { mutableFloatStateOf(60000f) }
+    var hideAllergens by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
-
-    val genders = listOf("Все", "Женские", "Мужские", "Унисекс")
-    val categories = listOf("Все", "Популярное", "Новинки", "Повседневные", "Подарок")
-    val families = listOf("Все") + CeliaCatalogData.availableFamilies
-
-    val filtered = catalog.filter { p ->
-        val matchesQuery = searchQuery.isBlank() ||
-                p.name.contains(searchQuery, ignoreCase = true) ||
-                p.brand.contains(searchQuery, ignoreCase = true) ||
-                p.notes.any { it.contains(searchQuery, ignoreCase = true) } ||
-                p.imageUrl.contains(searchQuery, ignoreCase = true)
-        val matchesGender = selectedGender == "Все" || p.gender == selectedGender
-        val matchesCategory = selectedCategory == "Все" || p.category == selectedCategory
-        val matchesFamily = selectedFamily == "Все" || p.scentFamily == selectedFamily
-        val matchesPrice = p.priceKzt <= maxPrice.toInt()
-        matchesQuery && matchesGender && matchesCategory && matchesFamily && matchesPrice
-    }
 
     if (showAddDialog) {
         var newName by remember { mutableStateOf("") }
         var newBrand by remember { mutableStateOf("Maison Celia") }
-        var newPrice by remember { mutableStateOf("31000") }
-        var newImageUrl by remember { mutableStateOf(CeliaCatalogData.imageGalleryPresets.first()) }
+        var newPrice by remember { mutableStateOf("31500") }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -751,8 +1289,7 @@ fun CatalogAndFilterScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Название") }, singleLine = true)
                     OutlinedTextField(value = newBrand, onValueChange = { newBrand = it }, label = { Text("Бренд") }, singleLine = true)
-                    OutlinedTextField(value = newPrice, onValueChange = { newPrice = it }, label = { Text("Цена (₸)") }, singleLine = true)
-                    OutlinedTextField(value = newImageUrl, onValueChange = { newImageUrl = it }, label = { Text("Ссылка на фото") }, singleLine = true)
+                    OutlinedTextField(value = newPrice, onValueChange = { newPrice = it }, label = { Text("Цена (ТГ)") }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -765,16 +1302,15 @@ fun CatalogAndFilterScreen(
                                     name = newName.trim(),
                                     brand = newBrand.ifBlank { "Maison Celia" },
                                     gender = "Унисекс",
-                                    priceKzt = newPrice.toIntOrNull() ?: 31000,
-                                    category = "Новинки",
+                                    priceKzt = newPrice.toIntOrNull() ?: 31500,
+                                    category = "Унисекс",
                                     scentFamily = "Ванильные",
                                     notes = listOf("Ваниль", "Амбра"),
                                     allergens = listOf("Ваниль"),
-                                    longevity = "Средняя (5-7 ч)",
+                                    longevity = "Средняя (5–7 ч)",
                                     season = "Всесезонный",
                                     isPremium = false,
-                                    description = "Аромат добавлен в каталог.",
-                                    imageUrl = newImageUrl.trim(),
+                                    description = "Новый аромат каталога Celia.",
                                     imageRes = R.drawable.ic_perfume_bottle,
                                     rating = 4.8,
                                     isNew = true
@@ -783,9 +1319,9 @@ fun CatalogAndFilterScreen(
                             showAddDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight)
+                    colors = ButtonDefaults.buttonColors(containerColor = CeliaVioletDeep)
                 ) {
-                    Text("Добавить", color = CeliaRoseLight)
+                    Text("Добавить", color = Color.White)
                 }
             },
             dismissButton = {
@@ -794,113 +1330,207 @@ fun CatalogAndFilterScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    // Экран 1 каталога из Figma (список категорий с картинками слева)
+    if (selectedSection == null && searchQuery.isBlank()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CeliaBackgroundWhite)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CeliaHeaderGradient)
             ) {
-                Text("Каталог (${filtered.size})", style = MaterialTheme.typography.headlineMedium)
-                Row {
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Добавить товар", tint = CeliaPlumDark)
+                CeliaWaveCanvas(modifier = Modifier.matchParentSize())
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Поиск", color = CeliaTextSecondary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CeliaLavenderMain) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = Color.White,
+                            focusedContainerColor = Color.White,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedBorderColor = CeliaVioletDeep
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(
+                        onClick = { showAddDialog = true },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.25f))
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Добавить", tint = Color.White)
                     }
-                    IconButton(onClick = { showFilters = !showFilters }) {
-                        Icon(Icons.Outlined.FilterList, contentDescription = "Фильтр", tint = CeliaPlumDark)
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(CeliaCatalogData.menuCategories) { cat ->
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(74.dp)
+                            .clickable { selectedSection = cat.filterValue }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = cat.imageRes),
+                                contentDescription = cat.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .fillMaxHeight()
+                            )
+                            Text(
+                                text = cat.title,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = CeliaTextPrimary,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                     }
                 }
             }
         }
+        return
+    }
 
-        item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Поиск по названию, бренду, нотам или фото...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CeliaPlumSoft) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+    // Экран 2 каталога из Figma (Section 1 / After test с сеткой 2 колонки и кнопкой фильтра)
+    val filteredProducts = catalog.filter { item ->
+        val matchesSection = selectedSection == null ||
+                item.gender == selectedSection ||
+                item.scentFamily == selectedSection
+        val matchesQuery = searchQuery.isBlank() ||
+                item.name.contains(searchQuery, ignoreCase = true) ||
+                item.brand.contains(searchQuery, ignoreCase = true) ||
+                item.notes.any { it.contains(searchQuery, ignoreCase = true) }
+        val matchesPrice = item.priceKzt <= maxBudget.toInt()
+        val matchesAllergy = !hideAllergens || !CeliaCatalogData.hasAllergenConflict(item, preferences.allergies)
+        matchesSection && matchesQuery && matchesPrice && matchesAllergy
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CeliaBackgroundWhite)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(CeliaLavenderMain)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = {
+                    selectedSection = null
+                    searchQuery = ""
+                },
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.25f))
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                text = selectedSection ?: "Результаты поиска",
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp
             )
+            Spacer(modifier = Modifier.size(34.dp))
         }
 
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categories) { c ->
-                    FilterChip(
-                        selected = selectedCategory == c,
-                        onClick = { selectedCategory = c },
-                        label = { Text(c, maxLines = 1, softWrap = false) }
-                    )
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Найдено: ${filteredProducts.size}",
+                fontSize = 12.sp,
+                color = CeliaTextSecondary
+            )
+            IconButton(onClick = { showFilters = !showFilters }) {
+                Icon(Icons.Outlined.Tune, contentDescription = "Фильтры", tint = CeliaTextSecondary)
             }
         }
 
         if (showFilters) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Пол (листайте вправо-влево)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(genders) { g ->
-                                FilterChip(
-                                    selected = selectedGender == g,
-                                    onClick = { selectedGender = g },
-                                    label = { Text(g, maxLines = 1, softWrap = false) }
-                                )
-                            }
-                        }
-
-                        Text("Семейство (листайте вправо-влево)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(families) { f ->
-                                FilterChip(
-                                    selected = selectedFamily == f,
-                                    onClick = { selectedFamily = f },
-                                    label = { Text(f, maxLines = 1, softWrap = false) }
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Бюджет до: ${maxPrice.toInt()} ₸",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("Бюджет до: ${maxBudget.toInt()} ТГ", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Slider(
+                        value = maxBudget,
+                        onValueChange = { maxBudget = it },
+                        valueRange = 20000f..60000f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = CeliaVioletDeep,
+                            activeTrackColor = CeliaVioletDeep
                         )
-                        Slider(
-                            value = maxPrice,
-                            onValueChange = { maxPrice = it },
-                            valueRange = 20000f..60000f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = CeliaPlumDark,
-                                activeTrackColor = CeliaPlumDark,
-                                inactiveTrackColor = CeliaRoseDust
-                            )
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = hideAllergens,
+                            onCheckedChange = { hideAllergens = it },
+                            colors = CheckboxDefaults.colors(checkedColor = CeliaVioletDeep)
                         )
+                        Text("Скрыть товары с моими аллергенами", fontSize = 12.sp)
                     }
                 }
             }
         }
 
-        items(filtered, key = { it.id }) { perfume ->
-            PerfumeCatalogCard(
-                perfume = perfume,
-                hasAllergyWarning = CeliaCatalogData.hasAllergenConflict(perfume, allergies),
-                isFavorite = favoriteIds.contains(perfume.id),
-                onToggleFavorite = { onToggleFavorite(perfume.id) },
-                onClick = { onOpenPerfume(perfume.id) }
-            )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(filteredProducts, key = { it.id }) { perfume ->
+                PerfumeGridCard(
+                    perfume = perfume,
+                    isFavorite = favoriteIds.contains(perfume.id),
+                    onToggleFavorite = { onToggleFavorite(perfume.id) },
+                    onClick = { onOpenPerfume(perfume.id) }
+                )
+            }
         }
     }
 }
@@ -914,8 +1544,8 @@ fun AssistantScreen(
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val prompts = listOf(
-        "Сладкие женские духи на зиму до 35 000 тенге",
-        "Какие духи подойдут для повседневного использования?",
+        "Сладкие женские духи до 35 000 ТГ",
+        "Свежий аромат на каждый день",
         "Что выбрать в подарок?"
     )
 
@@ -928,29 +1558,38 @@ fun AssistantScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(CeliaBackgroundWhite)
     ) {
-        Text("Ассистент Celia", style = MaterialTheme.typography.headlineMedium)
-        Text("Учитывает ваш тест, аллергии и бюджет", style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(10.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(prompts) { q ->
-                SuggestionChip(
-                    onClick = { onSendPrompt(q) },
-                    label = { Text(q, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 12.sp) }
-                )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(CeliaHeaderGradient)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Column {
+                Text("Celia AI Assistant", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Персональный подбор парфюма по нотам, бюджету и аллергиям", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(prompts) { q ->
+                SuggestionChip(
+                    onClick = { onSendPrompt(q) },
+                    label = { Text(q, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                )
+            }
+        }
 
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(bottom = 12.dp),
+                .weight(1f)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(messages, key = { it.id }) { msg ->
@@ -960,13 +1599,13 @@ fun AssistantScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = if (msg.isFromUser) CeliaPlumDark else CeliaRoseLight,
-                        modifier = Modifier.widthIn(max = 310.dp)
+                        color = if (msg.isFromUser) CeliaVioletDeep else CeliaCardGray,
+                        modifier = Modifier.widthIn(max = 300.dp)
                     ) {
                         Text(
                             text = msg.text,
-                            color = if (msg.isFromUser) CeliaRoseLight else CeliaPlumDark,
-                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (msg.isFromUser) Color.White else CeliaTextPrimary,
+                            fontSize = 14.sp,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
@@ -976,15 +1615,28 @@ fun AssistantScreen(
                             items(msg.recommendedPerfumes, key = { "${msg.id}_${it.id}" }) { p ->
                                 Card(
                                     modifier = Modifier
-                                        .width(210.dp)
+                                        .width(200.dp)
                                         .clickable { onOpenPerfume(p.id) },
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CeliaSurfaceCard),
-                                    border = BorderStroke(1.dp, CeliaRoseDust)
+                                    colors = CardDefaults.cardColors(containerColor = CeliaCardGray)
                                 ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${p.brand} • ${p.priceKzt} ₸", style = MaterialTheme.typography.bodyMedium)
+                                    Row(
+                                        modifier = Modifier.padding(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = p.imageRes),
+                                            contentDescription = p.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(p.name, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${p.priceKzt} ТГ", fontSize = 11.sp, color = CeliaVioletDeep, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
@@ -994,19 +1646,25 @@ fun AssistantScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                placeholder = { Text("Напишите запрос...") },
+                placeholder = { Text("Спросите Celia AI...") },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true
+                shape = CircleShape,
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = CeliaCardGray,
+                    focusedContainerColor = CeliaCardGray,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = CeliaVioletDeep
+                )
             )
             Spacer(modifier = Modifier.width(8.dp))
             IconButton(
@@ -1017,11 +1675,11 @@ fun AssistantScreen(
                     }
                 },
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(CeliaPlumDark)
+                    .background(CeliaVioletDeep)
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить", tint = CeliaRoseLight)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить", tint = Color.White)
             }
         }
     }
@@ -1043,51 +1701,39 @@ fun PerfumeDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(CeliaBackgroundWhite)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaPlumDark)
-            }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = "Избранное",
-                    tint = CeliaPlumDark
-                )
-            }
-        }
-
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(270.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(CeliaCardGray)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                    Image(
+                        painter = painterResource(id = perfume.imageRes),
+                        contentDescription = perfume.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(10.dp)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.85f))
                     ) {
-                        Image(
-                            painter = painterResource(id = perfume.imageRes),
-                            contentDescription = perfume.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(110.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(perfume.name, style = MaterialTheme.typography.titleMedium)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaVioletDeep)
                     }
                 }
             }
@@ -1095,14 +1741,14 @@ fun PerfumeDetailScreen(
             if (hasAllergyConflict) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = CeliaRoseDust),
-                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = CeliaOldPriceRed.copy(alpha = 0.1f)),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Внимание: в составе есть компонент из ваших аллергий (${perfume.allergens.joinToString()}).",
-                            color = CeliaPlumDark,
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Внимание: в составе присутствуют ноты из ваших аллергий (${perfume.allergens.joinToString()}).",
+                            color = CeliaOldPriceRed,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(12.dp)
                         )
@@ -1111,56 +1757,83 @@ fun PerfumeDetailScreen(
             }
 
             item {
+                Text(perfume.brand, fontSize = 12.sp, color = CeliaTextSecondary)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(perfume.name, style = MaterialTheme.typography.headlineMedium)
-                        Text("${perfume.brand} • ${perfume.gender}", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = perfume.name,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CeliaTextPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Star, contentDescription = null, tint = CeliaStarGold, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("${perfume.rating}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
-                    Text("${perfume.priceKzt} ₸", style = MaterialTheme.typography.headlineMedium, color = CeliaPlumDark)
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (perfume.oldPriceKzt != null) {
+                        Text(
+                            text = "${perfume.oldPriceKzt} ТГ",
+                            color = CeliaOldPriceRed,
+                            fontSize = 14.sp,
+                            textDecoration = TextDecoration.LineThrough
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                    Text(
+                        text = "${perfume.priceKzt} ТГ",
+                        color = CeliaVioletDeep,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
-
-            item { Text(perfume.description, style = MaterialTheme.typography.bodyLarge) }
 
             item {
-                Text("Ноты аромата", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(perfume.notes) { note ->
-                        Surface(shape = RoundedCornerShape(10.dp), color = CeliaRoseDust) {
-                            Text(
-                                text = note,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = CeliaPlumDark,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
+                Text("Info:", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = CeliaTextPrimary)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(perfume.description, fontSize = 13.sp, color = CeliaTextSecondary, lineHeight = 19.sp)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Стойкость: ${perfume.longevity} • Сезон: ${perfume.season}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Ноты: ${perfume.notes.joinToString()} • Стойкость: ${perfume.longevity}",
+                    fontSize = 12.sp,
+                    color = CeliaTextPrimary
+                )
             }
 
-            item { Text("Отзывы (${reviews.size})", style = MaterialTheme.typography.titleMedium) }
+            item {
+                Text("All reviews:", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = CeliaVioletDeep)
+            }
 
             items(reviews, key = { it.id }) { rev ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = CeliaSurfaceCard),
-                    border = BorderStroke(1.dp, CeliaRoseDust),
+                    colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(rev.author, fontWeight = FontWeight.SemiBold, color = CeliaPlumDark)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(Icons.Filled.Star, contentDescription = null, tint = CeliaPlumSoft, modifier = Modifier.size(16.dp))
-                            Text("${rev.rating}.0", style = MaterialTheme.typography.bodyMedium)
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(rev.author, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = CeliaTextPrimary)
+                            Row {
+                                repeat(rev.rating) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, tint = CeliaStarGold, modifier = Modifier.size(16.dp))
+                                }
+                            }
                         }
-                        Text(rev.comment, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(rev.comment, fontSize = 12.sp, color = CeliaTextSecondary, lineHeight = 17.sp)
                     }
                 }
             }
@@ -1169,41 +1842,58 @@ fun PerfumeDetailScreen(
                 OutlinedTextField(
                     value = reviewText,
                     onValueChange = { reviewText = it },
-                    label = { Text("Оставить отзыв") },
+                    label = { Text("Написать отзыв") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
+                TextButton(
                     onClick = {
                         if (reviewText.isNotBlank()) {
                             onAddReview(5, reviewText.trim())
                             reviewText = ""
                         }
-                    },
-                    shape = RoundedCornerShape(12.dp)
+                    }
                 ) {
-                    Text("Опубликовать отзыв", color = CeliaPlumDark)
+                    Text("Опубликовать отзыв", color = CeliaVioletDeep, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-        Button(
-            onClick = onAddToCart,
+        // Нижняя панель из Figma: кнопка Add to cart + кнопка сердечка справа
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Добавить в корзину • ${perfume.priceKzt} ₸",
-                color = CeliaRoseLight,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false
-            )
+            Button(
+                onClick = onAddToCart,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CeliaVioletDeep,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Add to cart", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            }
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CeliaCardGray)
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = "Избранное",
+                    tint = CeliaVioletDeep
+                )
+            }
         }
     }
 }
@@ -1220,48 +1910,75 @@ fun CartScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(CeliaBackgroundWhite)
             .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaPlumDark)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(CeliaCardGray)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaVioletDeep)
             }
-            Text("Корзина", style = MaterialTheme.typography.headlineMedium)
+            Text("My order", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CeliaTextPrimary)
+            Spacer(modifier = Modifier.size(36.dp))
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (items.isEmpty()) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text("Корзина пока пуста", style = MaterialTheme.typography.bodyLarge)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Корзина пуста", color = CeliaTextSecondary, fontSize = 15.sp)
             }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items, key = { it.perfume.id }) { item ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = CeliaSurfaceCard),
-                        border = BorderStroke(1.dp, CeliaRoseDust),
+                        colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Image(
+                                painter = painterResource(id = item.perfume.imageRes),
+                                contentDescription = item.perfume.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.perfume.name, style = MaterialTheme.typography.titleMedium)
-                                Text("${item.perfume.priceKzt * item.quantity} ₸", style = MaterialTheme.typography.bodyMedium)
+                                Text(item.perfume.brand, fontSize = 11.sp, color = CeliaTextSecondary)
+                                Text(item.perfume.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CeliaTextPrimary)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "${item.perfume.priceKzt * item.quantity} ТГ",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CeliaVioletDeep
+                                )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { onChangeQty(item.perfume.id, -1) }) {
-                                    Text("−", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CeliaPlumDark)
+                                    Text("−", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text("${item.quantity}", modifier = Modifier.padding(horizontal = 6.dp), color = CeliaPlumDark)
+                                Text("${item.quantity}", fontWeight = FontWeight.SemiBold)
                                 IconButton(onClick = { onChangeQty(item.perfume.id, 1) }) {
-                                    Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CeliaPlumDark)
+                                    Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -1269,22 +1986,89 @@ fun CartScreen(
                 }
             }
 
-            Text(
-                text = "Итого: $total ₸",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(vertical = 12.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Итого:", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("$total ТГ", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = CeliaVioletDeep)
+            }
 
             Button(
                 onClick = onCheckout,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight)
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CeliaVioletDeep,
+                    contentColor = Color.White
+                )
             ) {
-                Text("Оформить заказ", color = CeliaRoseLight, fontWeight = FontWeight.SemiBold)
+                Text("Buy", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
+        }
+    }
+}
+
+@Composable
+fun OrderSuccessScreen(onReturnHome: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CeliaBackgroundWhite)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(130.dp)
+                    .clip(CircleShape)
+                    .background(CeliaLavenderLight.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = CeliaVioletDeep,
+                    modifier = Modifier.size(76.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "Thank you for\nyour order",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = CeliaVioletDeep,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Заказ сохранен в истории покупок профиля.",
+                fontSize = 13.sp,
+                color = CeliaTextSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Button(
+            onClick = onReturnHome,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CeliaVioletDeep,
+                contentColor = Color.White
+            )
+        ) {
+            Text("Return home", fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1293,41 +2077,56 @@ fun CartScreen(
 fun FavoritesScreen(
     perfumes: List<Perfume>,
     allergies: Set<String>,
-    onBackToProfile: () -> Unit,
+    onBack: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onOpenPerfume: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(CeliaBackgroundWhite)
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBackToProfile) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaPlumDark)
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(CeliaCardGray)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaVioletDeep)
             }
-            Text("Избранное", style = MaterialTheme.typography.headlineMedium)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text("Favorites", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CeliaTextPrimary)
         }
+
         Spacer(modifier = Modifier.height(8.dp))
+        Text("${perfumes.size} products", fontSize = 12.sp, color = CeliaTextSecondary)
+        Spacer(modifier = Modifier.height(14.dp))
 
         if (perfumes.isEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Пока нет сохранённых ароматов.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(18.dp)
-                )
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Outlined.FavoriteBorder,
+                        contentDescription = null,
+                        tint = CeliaLavenderMain,
+                        modifier = Modifier.size(80.dp)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("В избранном пока нет товаров", color = CeliaTextSecondary, fontSize = 14.sp)
+                }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 items(perfumes, key = { it.id }) { p ->
-                    PerfumeCatalogCard(
+                    PerfumeGridCard(
                         perfume = p,
-                        hasAllergyWarning = CeliaCatalogData.hasAllergenConflict(p, allergies),
                         isFavorite = true,
                         onToggleFavorite = { onToggleFavorite(p.id) },
                         onClick = { onOpenPerfume(p.id) }
@@ -1350,96 +2149,142 @@ fun ProfileScreen(
     onOpenAbout: () -> Unit,
     onLogout: () -> Unit
 ) {
+    var showOrdersSection by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(CeliaBackgroundWhite)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Профиль", style = MaterialTheme.typography.headlineMedium) }
-
+        // Верхняя строка профиля из Figma: аватар + имя + колокольчик
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
-                border = BorderStroke(1.dp, CeliaRoseDust),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(userName, style = MaterialTheme.typography.titleMedium)
-                    Text(userEmail, style = MaterialTheme.typography.bodyMedium)
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = CeliaRoseDust)
-                    Text(
-                        text = "Сегмент: ${preferences.favoriteGender} • До ${preferences.maxBudgetKzt} ₸",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Text(
-                        text = "Семейства: ${preferences.favoriteFamilies.joinToString().ifBlank { "Не указаны" }}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = "Аллергии: ${preferences.allergies.joinToString().ifBlank { "Не указаны" }}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = CeliaPlumDark
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedButton(
-                        onClick = onOpenFavorites,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, CeliaPlumSoft)
-                    ) {
-                        Text("Избранные товары ($favoritesCount)", color = CeliaPlumDark, fontWeight = FontWeight.Medium)
-                    }
-                    Button(
-                        onClick = onRetakeQuiz,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = CeliaPlumDark, contentColor = CeliaRoseLight),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Пройти тест заново", color = CeliaRoseLight)
-                    }
-                }
-            }
-        }
-
-        item { Text("Мои заказы", style = MaterialTheme.typography.titleMedium) }
-
-        items(orders, key = { it.id }) { order ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CeliaSurfaceCard),
-                border = BorderStroke(1.dp, CeliaRoseDust),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("${order.id} • ${order.dateText}", fontWeight = FontWeight.SemiBold)
-                        Text(order.status, color = CeliaSuccessSoft, fontWeight = FontWeight.Medium)
-                    }
-                    Text(order.itemsSummary, style = MaterialTheme.typography.bodyMedium)
-                    Text("${order.totalKzt} ₸", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-
-        item {
-            OutlinedButton(
-                onClick = onOpenAbout,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("О приложении и авторах", color = CeliaPlumDark)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(CeliaCardGray),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Person, contentDescription = null, tint = CeliaLavenderMain)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(userName, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = CeliaIndigoText)
+                        Text(userEmail, fontSize = 11.sp, color = CeliaTextSecondary)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(CeliaCardGray),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Outlined.Notifications, contentDescription = null, tint = CeliaLavenderMain, modifier = Modifier.size(18.dp))
+                }
             }
-            TextButton(
-                onClick = onLogout,
-                modifier = Modifier.fillMaxWidth()
+        }
+
+        // Сиреневая карточка результата теста из Figma
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = CeliaLavenderMain),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onRetakeQuiz() }
             ) {
-                Text("Выйти из профиля", color = CeliaPlumSoft)
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = "Fragrance preference test",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Text(
+                        text = if (preferences.quizCompleted) {
+                            "Result:   ${preferences.intensityResult} • до ${preferences.maxBudgetKzt} ТГ"
+                        } else {
+                            "Result:   did not pass the test"
+                        },
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 12.sp
+                    )
+                }
             }
+        }
+
+        // Пункты меню из Figma
+        item {
+            ProfileMenuRow(title = "Favorites ($favoritesCount)", onClick = onOpenFavorites)
+        }
+        item {
+            ProfileMenuRow(title = "Retake fragrance test", onClick = onRetakeQuiz)
+        }
+        item {
+            ProfileMenuRow(
+                title = "My purchases (${orders.size})",
+                onClick = { showOrdersSection = !showOrdersSection }
+            )
+        }
+
+        if (showOrdersSection) {
+            items(orders, key = { it.id }) { order ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${order.id} • ${order.dateText}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(order.status, color = CeliaSuccessGreen, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Text(order.itemsSummary, fontSize = 12.sp, color = CeliaTextSecondary)
+                        Text("${order.totalKzt} ТГ", fontWeight = FontWeight.Bold, color = CeliaVioletDeep, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        item {
+            ProfileMenuRow(title = "About app & Authors", onClick = onOpenAbout)
+        }
+        item {
+            ProfileMenuRow(title = "Log out", onClick = onLogout)
+        }
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(title: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = CeliaCardGray
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = CeliaTextPrimary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = CeliaLavenderMain)
         }
     }
 }
@@ -1449,108 +2294,51 @@ fun AboutScreen(onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(CeliaBackgroundWhite)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaPlumDark)
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(CeliaCardGray)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = CeliaVioletDeep)
             }
-            Text("О приложении", style = MaterialTheme.typography.headlineMedium)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text("О приложении", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = CeliaTextPrimary)
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = CeliaRoseLight),
+            colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
             shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Celia — Perfume Store", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Мобильное приложение интернет-магазина парфюмерии с тестом предпочтений и аллергий, каталогом, фильтрацией, корзиной, заказами и ассистентом Celia.",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    "Авторы: Измайлова Нурсулу, Исламберді Әлижан",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text("Пакет: com.celia.perfumeshop • Satbayev University", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PerfumeCatalogCard(
-    perfume: Perfume,
-    hasAllergyWarning: Boolean,
-    isFavorite: Boolean,
-    onToggleFavorite: () -> Unit,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = CeliaSurfaceCard),
-        border = BorderStroke(1.dp, CeliaRoseDust)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(id = perfume.imageRes),
-                contentDescription = perfume.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(14.dp))
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = perfume.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${perfume.brand} • ${perfume.scentFamily} • ${perfume.gender}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Ноты: ${perfume.notes.take(2).joinToString()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (hasAllergyWarning) {
-                    Text(
-                        text = "Аллерген: ${perfume.allergens.joinToString()}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CeliaPlumSoft,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CeliaBrandLogo(modifier = Modifier.size(54.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Celia — Perfume Store", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = CeliaIndigoText)
                 }
                 Text(
-                    text = "${perfume.priceKzt} ₸",
-                    fontWeight = FontWeight.Bold,
-                    color = CeliaPlumDark,
-                    modifier = Modifier.padding(top = 4.dp)
+                    "Мобильное приложение интернет-магазина парфюмерии с персональным тестом из 5 шагов, контролем аллергенов, каталогом, отзывами, корзиной и интеллектуальным ассистентом Celia AI.",
+                    fontSize = 13.sp,
+                    color = CeliaTextSecondary,
+                    lineHeight = 19.sp
                 )
-            }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = "Избранное",
-                    tint = CeliaPlumDark
+                Text(
+                    "Авторы: Измайлова Нурсулу, Исламберді Алижан",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CeliaTextPrimary
+                )
+                Text(
+                    "Пакет: com.celia.perfumeshop • Satbayev University",
+                    fontSize = 12.sp,
+                    color = CeliaTextSecondary
                 )
             }
         }
