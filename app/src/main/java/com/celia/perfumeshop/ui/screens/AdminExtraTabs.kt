@@ -122,7 +122,7 @@ fun AdminPromoCodesTab(
                                         text = promo.code,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 16.sp,
-                                        color = CeliaVioletDeep
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                     val valueLabel = if (promo.discountType == "percent") {
                                         "−${promo.discountValue}%"
@@ -155,7 +155,7 @@ fun AdminPromoCodesTab(
                                 )
                                 Row {
                                     IconButton(onClick = { editingPromo = promo }) {
-                                        Icon(Icons.Default.Edit, contentDescription = null, tint = CeliaVioletDeep)
+                                        Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     }
                                     IconButton(onClick = { promoToDelete = promo }) {
                                         Icon(Icons.Default.Delete, contentDescription = null, tint = CeliaOldPriceRed)
@@ -283,7 +283,7 @@ private fun PromoEditorDialog(
                         }.onSuccess {
                             onSaved(cleanCode)
                         }.onFailure { err ->
-                            errorText = err.localizedMessage
+                            errorText = s.syncErrorText(err)
                         }
                         isSaving = false
                     }
@@ -436,7 +436,7 @@ private fun AuditLogCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(actionLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CeliaVioletDeep)
+                Text(actionLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(item.dateText, fontSize = 11.sp, color = CeliaTextSecondary)
             }
             Text(
@@ -456,9 +456,9 @@ private fun AuditLogCard(
                     onClick = onRequestRestore,
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Icon(Icons.Default.Restore, contentDescription = null, tint = CeliaVioletDeep, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Restore, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(s.restoreOldBtn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CeliaVioletDeep)
+                    Text(s.restoreOldBtn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

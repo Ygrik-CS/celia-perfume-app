@@ -135,6 +135,7 @@ fun CeliaAppRoot(vm: CeliaAppViewModel = viewModel()) {
                 celiaNavGraph(
                     navController = navController,
                     catalog = vm.catalog,
+                    deliveryCities = vm.deliveryCities,
                     isAuthenticated = { vm.currentUser != null },
                     isAdmin = { vm.currentUser?.isAdmin == true },
                     getCity = { vm.selectedCity },

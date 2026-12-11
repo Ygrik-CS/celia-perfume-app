@@ -379,7 +379,7 @@ fun PerfumeDetailScreen(
                                             reviewText = ""
                                         }
                                         .onFailure { err ->
-                                            reviewError = s.errReviewPublishFormat.format(err.localizedMessage ?: s.errAuthConnection)
+                                            reviewError = s.errReviewPublishFormat.format(s.syncErrorText(err))
                                         }
                                     isPostingReview = false
                                 }

@@ -87,22 +87,22 @@ fun AdminPanelScreen(
 
                 runCatching { CeliaRepository.fetchAdminStats(days = selectedPeriodDays) }
                     .onSuccess { stats = it }
-                    .onFailure { errors.add("Статистика: ${it.localizedMessage ?: "ошибка"}") }
+                    .onFailure { errors.add("Статистика: ${s.syncErrorText(it)}") }
 
                 runCatching { CeliaRepository.fetchAllOrdersForAdmin() }
                     .onSuccess { allOrders = it }
-                    .onFailure { errors.add("Заказы: ${it.localizedMessage ?: "ошибка"}") }
+                    .onFailure { errors.add("Заказы: ${s.syncErrorText(it)}") }
 
                 runCatching { CeliaRepository.fetchPromoCodesAsAdmin() }
                     .onSuccess { promoCodes = it }
-                    .onFailure { errors.add("Промокоды: ${it.localizedMessage ?: "ошибка"}") }
+                    .onFailure { errors.add("Промокоды: ${s.syncErrorText(it)}") }
 
                 runCatching { CeliaRepository.fetchAdminAuditLogs(limit = 60) }
                     .onSuccess { auditLogs = it }
-                    .onFailure { errors.add("Журнал: ${it.localizedMessage ?: "ошибка"}") }
+                    .onFailure { errors.add("Журнал: ${s.syncErrorText(it)}") }
 
                 runCatching { onCatalogChanged() }
-                    .onFailure { errors.add("Каталог: ${it.localizedMessage ?: "ошибка"}") }
+                    .onFailure { errors.add("Каталог: ${s.syncErrorText(it)}") }
 
                 if (errors.isNotEmpty()) {
                     statusBanner = errors.joinToString("\n")
@@ -133,7 +133,7 @@ fun AdminPanelScreen(
                             refreshAdminData()
                         }
                         .onFailure { err ->
-                            statusBanner = "Ошибка восстановления: ${err.localizedMessage}"
+                            statusBanner = "Ошибка восстановления: ${s.syncErrorText(err)}"
                         }
                 }
             }
@@ -172,7 +172,7 @@ fun AdminPanelScreen(
                                 productToDelete = null
                                 refreshAdminData()
                             }.onFailure {
-                                statusBanner = "${it.localizedMessage}"
+                                statusBanner = s.syncErrorText(it)
                                 productToDelete = null
                             }
                         }
@@ -269,14 +269,14 @@ fun AdminPanelScreen(
 
         if (statusBanner != null) {
             Surface(
-                color = CeliaLavenderLight.copy(alpha = 0.45f),
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { statusBanner = null }
             ) {
                 Text(
                     text = statusBanner!!,
-                    color = CeliaIndigoText,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -308,7 +308,7 @@ fun AdminPanelScreen(
                                     refreshAdminData()
                                 }
                                 .onFailure { err ->
-                                    statusBanner = "${err.localizedMessage}"
+                                    statusBanner = "Ошибка обновления остатков: ${s.syncErrorText(err)}"
                                 }
                         }
                     },
@@ -331,7 +331,7 @@ fun AdminPanelScreen(
                         }.onSuccess {
                             productHistoryLogs = it
                         }.onFailure { err ->
-                            statusBanner = "Не удалось загрузить историю: ${err.localizedMessage}"
+                            statusBanner = "Не удалось загрузить историю: ${s.syncErrorText(err)}"
                         }
                         isHistoryLoading = false
                     }
@@ -352,7 +352,7 @@ fun AdminPanelScreen(
                             }
                             refreshAdminData()
                         }.onFailure {
-                            statusBanner = "Ошибка смены статуса: ${it.localizedMessage}"
+                            statusBanner = "Ошибка смены статуса: ${s.syncErrorText(it)}"
                         }
                     }
                 }
@@ -368,7 +368,7 @@ fun AdminPanelScreen(
                                 refreshAdminData()
                             }
                             .onFailure { err ->
-                                statusBanner = "Ошибка обновления промокода: ${err.localizedMessage}"
+                                statusBanner = "Ошибка обновления промокода: ${s.syncErrorText(err)}"
                             }
                     }
                 },
@@ -384,7 +384,7 @@ fun AdminPanelScreen(
                                 refreshAdminData()
                             }
                             .onFailure { err ->
-                                statusBanner = "Ошибка удаления промокода: ${err.localizedMessage}"
+                                statusBanner = "Ошибка удаления промокода: ${s.syncErrorText(err)}"
                             }
                     }
                 }
@@ -400,7 +400,7 @@ fun AdminPanelScreen(
                                 refreshAdminData()
                             }
                             .onFailure { err ->
-                                statusBanner = "Ошибка восстановления: ${err.localizedMessage}"
+                                statusBanner = "Ошибка восстановления: ${s.syncErrorText(err)}"
                             }
                     }
                 }
@@ -412,7 +412,7 @@ fun AdminPanelScreen(
                 onDelete = { reviewId ->
                     scope.launch {
                         onDeleteReview(reviewId)
-                        statusBanner = "Отзыв удалён"
+                        statusBanner = s.adminReviewDeleted
                     }
                 }
             )
@@ -621,11 +621,19 @@ private fun AdminDashboardTab(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = if (item.stock <= 3) CeliaOldPriceRed.copy(alpha = 0.15f) else CeliaLavenderLight.copy(alpha = 0.5f)
+                        color = if (item.stock <= 3) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
                     ) {
                         Text(
                             text = "${s.stockLabel} ${item.stock} ${s.pcsUnit}",
-                            color = if (item.stock <= 3) CeliaOldPriceRed else CeliaIndigoText,
+                            color = if (item.stock <= 3) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -652,7 +660,7 @@ private fun AdminStatCard(
         Column(modifier = Modifier.padding(14.dp)) {
             Text(title, fontSize = 12.sp, color = CeliaTextSecondary)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = CeliaVioletDeep)
+            Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(2.dp))
             Text(subtitle, fontSize = 11.sp, color = CeliaTextSecondary)
         }
@@ -756,14 +764,14 @@ private fun AdminProductsTab(
                                 text = "${perfume.priceKzt} $cur  |  ${s.stockLabel} ${perfume.stock} ${s.pcsUnit}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = CeliaVioletDeep
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         IconButton(onClick = { onHistoryClick(perfume) }) {
                             Icon(Icons.Default.History, contentDescription = "История", tint = CeliaTextSecondary)
                         }
                         IconButton(onClick = { onEditClick(perfume) }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Редактировать", tint = CeliaVioletDeep)
+                            Icon(Icons.Default.Edit, contentDescription = "Редактировать", tint = MaterialTheme.colorScheme.primary)
                         }
                         IconButton(onClick = { onDeleteClick(perfume) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Удалить", tint = CeliaOldPriceRed)
@@ -1021,7 +1029,8 @@ private fun AdminOrdersTab(
                                             )
                                         },
                                         colors = AssistChipDefaults.assistChipColors(
-                                            containerColor = if (isCurrent) CeliaVioletDeep else Color.White
+                                            containerColor = if (isCurrent) CeliaVioletDeep else CeliaBackgroundWhite,
+                                            labelColor = if (isCurrent) Color.White else CeliaTextPrimary
                                         )
                                     )
                                 }
@@ -1148,6 +1157,7 @@ private fun AdminProductEditorDialog(
     onSaved: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     val scope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf(existing?.name ?: "") }
@@ -1208,7 +1218,7 @@ private fun AdminProductEditorDialog(
                 }.onSuccess { publicUrl ->
                     uploadedImageUrl = publicUrl
                 }.onFailure { err ->
-                    errorText = "Ошибка загрузки фото в Storage: ${err.localizedMessage}"
+                    errorText = "Ошибка загрузки фото в Storage: ${s.syncErrorText(err)}"
                 }
                 isUploadingPhoto = false
             }
@@ -1219,7 +1229,7 @@ private fun AdminProductEditorDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
-                text = if (existing == null) "Новый парфюм" else "Редактировать парфюм",
+                text = if (existing == null) s.adminNewPerfumeTitle else s.adminEditPerfumeTitle,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -1244,9 +1254,9 @@ private fun AdminProductEditorDialog(
                     Icon(Icons.Default.CloudUpload, contentDescription = null, tint = CeliaVioletDeep)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isUploadingPhoto) "Загрузка в Supabase Storage..."
-                        else if (uploadedImageUrl.isNotBlank()) "Фото загружено (выбрать другое)"
-                        else "Загрузить фото флакона из галереи"
+                        text = if (isUploadingPhoto) s.adminUploadingPhoto
+                        else if (uploadedImageUrl.isNotBlank()) s.adminPhotoUploaded
+                        else s.adminUploadPhotoBtn
                     )
                 }
 
@@ -1265,14 +1275,14 @@ private fun AdminProductEditorDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Название духов *") },
+                    label = { Text(s.adminFieldName) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = brand,
                     onValueChange = { brand = it },
-                    label = { Text("Бренд *") },
+                    label = { Text(s.adminFieldBrand) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1281,14 +1291,14 @@ private fun AdminProductEditorDialog(
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it.filter(Char::isDigit) },
-                        label = { Text("Цена (ТГ) *") },
+                        label = { Text(s.adminFieldPrice) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = oldPriceText,
                         onValueChange = { oldPriceText = it.filter(Char::isDigit) },
-                        label = { Text("Старая цена") },
+                        label = { Text(s.adminFieldOldPrice) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1298,20 +1308,20 @@ private fun AdminProductEditorDialog(
                     OutlinedTextField(
                         value = stockText,
                         onValueChange = { stockText = it.filter(Char::isDigit) },
-                        label = { Text("Склад (шт.)") },
+                        label = { Text(s.adminFieldStock) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = volumeText,
                         onValueChange = { volumeText = it.filter(Char::isDigit) },
-                        label = { Text("Объём (мл)") },
+                        label = { Text(s.adminFieldVolume) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                Text("Категория (пол):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.adminFieldGender, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1325,7 +1335,7 @@ private fun AdminProductEditorDialog(
                     }
                 }
 
-                Text("Семейство аромата:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.adminFieldFamily, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1339,7 +1349,7 @@ private fun AdminProductEditorDialog(
                     }
                 }
 
-                Text("Сезон и интенсивность:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.adminFieldSeasonIntensity, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1368,7 +1378,7 @@ private fun AdminProductEditorDialog(
                 OutlinedTextField(
                     value = longevity,
                     onValueChange = { longevity = it },
-                    label = { Text("Стойкость") },
+                    label = { Text(s.adminFieldLongevity) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1376,18 +1386,18 @@ private fun AdminProductEditorDialog(
                 OutlinedTextField(
                     value = notesText,
                     onValueChange = { notesText = it },
-                    label = { Text("Ноты (через запятую)") },
+                    label = { Text(s.adminFieldNotes) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = tagsText,
                     onValueChange = { tagsText = it },
-                    label = { Text("Теги характера для ИИ (через запятую)") },
+                    label = { Text(s.adminFieldAiTags) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Аллергены в составе:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.adminFieldAllergens, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1405,7 +1415,7 @@ private fun AdminProductEditorDialog(
                 }
 
                 if (uploadedImageUrl.isBlank()) {
-                    Text("Базовая обложка (если не загружено своё фото):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(s.adminFieldFallbackCover, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1423,20 +1433,20 @@ private fun AdminProductEditorDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Описание аромата") },
+                    label = { Text(s.adminFieldDescription) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = isNew, onCheckedChange = { isNew = it })
-                    Text("Новинка", fontSize = 12.sp)
+                    Text(s.adminFlagNew, fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Checkbox(checked = isBestSeller, onCheckedChange = { isBestSeller = it })
-                    Text("Хит", fontSize = 12.sp)
+                    Text(s.adminFlagBest, fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Checkbox(checked = isPremium, onCheckedChange = { isPremium = it })
-                    Text("Премиум", fontSize = 12.sp)
+                    Text(s.adminFlagPremium, fontSize = 12.sp)
                 }
             }
         },
@@ -1448,11 +1458,11 @@ private fun AdminProductEditorDialog(
                     val price = priceText.toIntOrNull()
                     val oldPrice = oldPriceText.toIntOrNull()
                     if (cleanName.isBlank() || price == null || price <= 0) {
-                        errorText = "Укажите название и корректную цену"
+                        errorText = s.adminErrNamePrice
                         return@Button
                     }
                     if (oldPrice != null && oldPrice < price) {
-                        errorText = "Старая цена не может быть меньше текущей"
+                        errorText = s.adminErrOldPriceLow
                         return@Button
                     }
 
@@ -1487,28 +1497,28 @@ private fun AdminProductEditorDialog(
                         runCatching {
                             if (existing == null) {
                                 CeliaRepository.createProductAsAdmin(dto)
-                                "Аромат «$cleanName» добавлен в каталог Supabase"
+                                s.adminProductAddedFormat.format(cleanName)
                             } else {
                                 CeliaRepository.updateProductAsAdmin(existing.id, dto)
-                                "Аромат «$cleanName» обновлён"
+                                s.adminProductUpdatedFormat.format(cleanName)
                             }
                         }.onSuccess { msg ->
                             isSaving = false
                             onSaved(msg)
                         }.onFailure { err ->
                             isSaving = false
-                            errorText = "Ошибка сохранения: ${err.localizedMessage}"
+                            errorText = "Ошибка сохранения: ${s.syncErrorText(err)}"
                         }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = CeliaVioletDeep)
             ) {
-                Text(if (isSaving) "Сохранение..." else "Сохранить", color = Color.White)
+                Text(if (isSaving) s.adminSaving else s.saveBtn, color = Color.White)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text("Отмена")
+                Text(s.cancelBtn)
             }
         }
     )

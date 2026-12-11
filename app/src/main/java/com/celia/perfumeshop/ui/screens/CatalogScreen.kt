@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
@@ -23,6 +24,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -61,6 +64,9 @@ fun CatalogAndFilterScreen(
     var maxBudget by remember { mutableFloatStateOf(65000f) }
     var hideAllergens by remember { mutableStateOf(allergies.isNotEmpty()) }
 
+    val searchFocusRequester = remember { FocusRequester() }
+    var wasResultsMode by remember { mutableStateOf(false) }
+
     LaunchedEffect(initialSection) {
         if (initialSection != null) {
             selectedSection = initialSection
@@ -69,61 +75,200 @@ fun CatalogAndFilterScreen(
         }
     }
 
-    if (selectedSection == null && searchQuery.isBlank()) {
-        Column(
+    val isSearching = searchQuery.isNotBlank()
+    val isResultsMode = selectedSection != null || isSearching
+
+    // Если поле поиска по какой-то причине пересоздалось при переходе в режим
+    // результатов — возвращаем фокус, чтобы ввод продолжался без обрыва.
+    LaunchedEffect(isResultsMode) {
+        if (isResultsMode && !wasResultsMode && searchQuery.isNotBlank()) {
+            searchFocusRequester.requestFocus()
+        }
+        wasResultsMode = isResultsMode
+    }
+
+    val filteredProducts = catalog.filter { item ->
+        // Пока введён запрос — ищем по всему каталогу, а не только в выбранном разделе.
+        val matchesSection = isSearching || when (selectedSection) {
+            null, "Все ароматы" -> true
+            "Акции и скидки" -> item.oldPriceKzt != null
+            "Хиты продаж" -> item.isBestSeller
+            "Новинки" -> item.isNew
+            else -> item.gender == selectedSection || item.scentFamily == selectedSection
+        }
+        val matchesQuery = !isSearching ||
+            item.name.contains(searchQuery, ignoreCase = true) ||
+            item.brand.contains(searchQuery, ignoreCase = true) ||
+            item.notes.any { it.contains(searchQuery, ignoreCase = true) } ||
+            item.characterTags.any { it.contains(searchQuery, ignoreCase = true) }
+        val matchesPrice = item.priceKzt <= maxBudget.toInt()
+        val matchesAllergy = !hideAllergens || !CeliaCatalogData.hasAllergenConflict(item, allergies)
+        matchesSection && matchesQuery && matchesPrice && matchesAllergy && item.isActive
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CeliaBackgroundWhite)
+            .imePadding()
+    ) {
+        // Поисковая строка живёт в постоянном заголовке, поэтому не теряет фокус при вводе.
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(CeliaBackgroundWhite)
+                .fillMaxWidth()
+                .background(CeliaHeaderGradient)
         ) {
-            Box(
+            CeliaWaveCanvas(modifier = Modifier.matchParentSize())
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(CeliaHeaderGradient)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CeliaWaveCanvas(modifier = Modifier.matchParentSize())
-                Row(
+                // Слот фиксированной ширины: поле поиска не пересоздаётся при смене режима.
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .width(if (isResultsMode) 44.dp else 0.dp)
+                        .height(44.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text(s.catalogSearchPlaceholder, color = CeliaTextSecondary, fontSize = 13.sp) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CeliaLavenderMain) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp),
-                        shape = CircleShape,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = CeliaBackgroundWhite,
-                            focusedContainerColor = CeliaBackgroundWhite,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedBorderColor = CeliaVioletDeep
-                        )
-                    )
-                    if (isAdmin) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                    if (isResultsMode) {
                         IconButton(
-                            onClick = onOpenAdminPanel,
+                            onClick = {
+                                if (isSearching) searchQuery = ""
+                                else selectedSection = null
+                            },
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.25f))
                         ) {
-                            Icon(Icons.Default.AdminPanelSettings, contentDescription = s.adminPanelTitle, tint = Color.White)
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = s.backBtn,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.width(if (isResultsMode) 8.dp else 0.dp))
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(s.catalogSearchPlaceholder, color = CeliaTextSecondary, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CeliaLavenderMain) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = s.closeBtn,
+                                    tint = CeliaTextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .focusRequester(searchFocusRequester),
+                    shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = CeliaBackgroundWhite,
+                        focusedContainerColor = CeliaBackgroundWhite,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = CeliaVioletDeep
+                    )
+                )
+
+                if (isAdmin && !isResultsMode) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(
+                        onClick = onOpenAdminPanel,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.25f))
+                    ) {
+                        Icon(Icons.Default.AdminPanelSettings, contentDescription = s.adminPanelTitle, tint = Color.White)
+                    }
+                }
+            }
+        }
+
+        if (isResultsMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = if (isSearching) s.searchResultsTitle else localizeCatalogSection(selectedSection, lang),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = CeliaTextPrimary
+                    )
+                    Text(
+                        text = "${s.foundCount} ${filteredProducts.size}",
+                        fontSize = 12.sp,
+                        color = CeliaTextSecondary
+                    )
+                }
+                IconButton(onClick = { showFilters = !showFilters }) {
+                    Icon(Icons.Outlined.Tune, contentDescription = s.a11yFilters, tint = CeliaTextSecondary)
+                }
+            }
+
+            if (showFilters) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("${s.budgetUpTo} ${maxBudget.toInt()} $cur", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Slider(
+                            value = maxBudget,
+                            onValueChange = { maxBudget = it },
+                            valueRange = 20000f..65000f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = CeliaVioletDeep,
+                                activeTrackColor = CeliaVioletDeep
+                            )
+                        )
+                        if (allergies.isNotEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = hideAllergens,
+                                    onCheckedChange = { hideAllergens = it },
+                                    colors = CheckboxDefaults.colors(checkedColor = CeliaVioletDeep)
+                                )
+                                Text(
+                                    "${s.hideMyAllergens} (${allergies.joinToString { localizeAllergen(it, lang) }})",
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
 
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize()
-            ) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (!isResultsMode) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -224,129 +369,13 @@ fun CatalogAndFilterScreen(
                         }
                     }
                 }
-            }
-        }
-        return
-    }
-
-    val filteredProducts = catalog.filter { item ->
-        val matchesSection = when (selectedSection) {
-            null, "Все ароматы" -> true
-            "Акции и скидки" -> item.oldPriceKzt != null
-            "Хиты продаж" -> item.isBestSeller
-            "Новинки" -> item.isNew
-            else -> item.gender == selectedSection || item.scentFamily == selectedSection
-        }
-        val matchesQuery = searchQuery.isBlank() ||
-            item.name.contains(searchQuery, ignoreCase = true) ||
-            item.brand.contains(searchQuery, ignoreCase = true) ||
-            item.notes.any { it.contains(searchQuery, ignoreCase = true) } ||
-            item.characterTags.any { it.contains(searchQuery, ignoreCase = true) }
-        val matchesPrice = item.priceKzt <= maxBudget.toInt()
-        val matchesAllergy = !hideAllergens || !CeliaCatalogData.hasAllergenConflict(item, allergies)
-        matchesSection && matchesQuery && matchesPrice && matchesAllergy && item.isActive
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CeliaBackgroundWhite)
-            .imePadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(CeliaLavenderMain)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(
-                onClick = {
-                    selectedSection = null
-                    searchQuery = ""
-                },
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.25f))
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.backBtn, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
-            Text(
-                text = localizeCatalogSection(selectedSection, lang),
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp
-            )
-            Spacer(modifier = Modifier.size(44.dp))
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "${s.foundCount} ${filteredProducts.size}",
-                fontSize = 12.sp,
-                color = CeliaTextSecondary
-            )
-            IconButton(onClick = { showFilters = !showFilters }) {
-                Icon(Icons.Outlined.Tune, contentDescription = s.a11yFilters, tint = CeliaTextSecondary)
-            }
-        }
-
-        if (showFilters) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CeliaCardGray),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("${s.budgetUpTo} ${maxBudget.toInt()} $cur", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Slider(
-                        value = maxBudget,
-                        onValueChange = { maxBudget = it },
-                        valueRange = 20000f..65000f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = CeliaVioletDeep,
-                            activeTrackColor = CeliaVioletDeep
-                        )
-                    )
-                    if (allergies.isNotEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = hideAllergens,
-                                onCheckedChange = { hideAllergens = it },
-                                colors = CheckboxDefaults.colors(checkedColor = CeliaVioletDeep)
-                            )
-                            Text(
-                                "${s.hideMyAllergens} (${allergies.joinToString { localizeAllergen(it, lang) }})",
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (isCatalogLoading) {
+            } else if (isCatalogLoading) {
                 PerfumeGridSkeleton(rows = 3, modifier = Modifier.padding(16.dp))
             } else if (catalogError != null && filteredProducts.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                     Card(colors = CardDefaults.cardColors(containerColor = CeliaOldPriceRed.copy(alpha = 0.1f))) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(s.syncErrorFormat.format(catalogError), color = CeliaOldPriceRed, fontSize = 13.sp)
+                            Text(catalogError.orEmpty(), color = CeliaOldPriceRed, fontSize = 13.sp)
                             Button(onClick = onRetryCatalog, colors = ButtonDefaults.buttonColors(containerColor = CeliaVioletDeep)) {
                                 Text(s.retryBtn, color = Color.White)
                             }

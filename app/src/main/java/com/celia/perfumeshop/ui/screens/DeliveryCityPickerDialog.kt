@@ -30,6 +30,7 @@ import com.celia.perfumeshop.ui.theme.*
 
 @Composable
 fun DeliveryCityPickerDialog(
+    cities: List<DeliveryCityInfo>,
     currentCityCanonical: String,
     onSelectCity: (String) -> Unit,
     onDismiss: () -> Unit
@@ -38,22 +39,21 @@ fun DeliveryCityPickerDialog(
     val lang = LocalAppLanguage.current
     var searchQuery by remember { mutableStateOf("") }
 
-    val activeCanonical = remember(currentCityCanonical) {
-        CeliaCatalogData.findCityInfo(currentCityCanonical).canonicalName
+    val activeCanonical = remember(currentCityCanonical, cities) {
+        CeliaCatalogData.findCityInfo(cities, currentCityCanonical).canonicalName
     }
 
-    val filteredCities = remember(searchQuery, lang) {
+    val filteredCities = remember(searchQuery, lang, cities) {
         val q = searchQuery.trim()
-        val matches = if (q.isBlank()) {
-            CeliaCatalogData.deliveryCities
+        if (q.isBlank()) {
+            cities
         } else {
-            CeliaCatalogData.deliveryCities.filter { city ->
+            cities.filter { city ->
                 city.canonicalName.contains(q, ignoreCase = true) ||
                     city.nameKz.contains(q, ignoreCase = true) ||
                     city.nameEn.contains(q, ignoreCase = true)
             }
         }
-        matches
     }
 
     val popularCities = remember(filteredCities) {

@@ -4,6 +4,7 @@ import com.celia.perfumeshop.data.AdminAuditLogItem
 import com.celia.perfumeshop.data.CartItem
 import com.celia.perfumeshop.data.ChatMessage
 import com.celia.perfumeshop.data.CheckoutRequest
+import com.celia.perfumeshop.data.DeliveryCityInfo
 import com.celia.perfumeshop.data.OrderItem
 import com.celia.perfumeshop.data.Perfume
 import com.celia.perfumeshop.data.PromoCodeItem
@@ -156,6 +157,16 @@ object CeliaRepository {
         return list.map { it.toDomain() }
     }
 
+    suspend fun fetchDeliveryCities(): List<DeliveryCityInfo> {
+        return supabase.from("delivery_cities")
+            .select {
+                order("is_popular", Order.DESCENDING)
+                order("canonical_name", Order.ASCENDING)
+            }
+            .decodeList<DeliveryCityDto>()
+            .map { it.toDomain() }
+    }
+
     suspend fun fetchFavoriteIds(userId: String): List<String> {
         return supabase.from("favorites")
             .select {
@@ -167,9 +178,14 @@ object CeliaRepository {
 
     suspend fun setFavorite(userId: String, productId: String, shouldBeFavorite: Boolean) {
         if (shouldBeFavorite) {
+            // ignoreDuplicates => INSERT ... ON CONFLICT DO NOTHING:
+            // требует только INSERT, без UPDATE-гранта на favorites.
             supabase.from("favorites").upsert(
                 FavoriteDto(userId = userId, productId = productId)
-            )
+            ) {
+                onConflict = "user_id,product_id"
+                ignoreDuplicates = true
+            }
         } else {
             supabase.from("favorites").delete {
                 filter {

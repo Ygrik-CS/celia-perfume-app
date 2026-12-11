@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.celia.perfumeshop.data.CartItem
 import com.celia.perfumeshop.data.CeliaCatalogData
 import com.celia.perfumeshop.data.CheckoutRequest
+import com.celia.perfumeshop.data.DeliveryCityInfo
 import com.celia.perfumeshop.data.OrderItem
 import com.celia.perfumeshop.data.remote.CeliaRepository
 import com.celia.perfumeshop.ui.theme.*
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
 fun CheckoutScreen(
     items: List<CartItem>,
     initialCity: String,
+    deliveryCities: List<DeliveryCityInfo>,
     initialRecipientName: String,
     initialPhone: String,
     initialAddress: String,
@@ -56,20 +58,22 @@ fun CheckoutScreen(
 
     var recipientName by remember { mutableStateOf(initialRecipientName) }
     var recipientPhone by remember { mutableStateOf(initialPhone) }
-    var selectedCity by remember {
-        val initInfo = CeliaCatalogData.findCityInfo(initialCity)
-        mutableStateOf(if (initInfo.isDeliveryAvailable) initInfo.canonicalName else "Алматы")
+    var selectedCity by remember(initialCity, deliveryCities) {
+        val initInfo = CeliaCatalogData.findCityInfo(deliveryCities, initialCity)
+        mutableStateOf(if (initInfo.isDeliveryAvailable) initInfo.canonicalName else deliveryCities.first().canonicalName)
     }
     var showCityPicker by remember { mutableStateOf(false) }
-    val cityInfo = remember(selectedCity) { CeliaCatalogData.findCityInfo(selectedCity) }
+    val cityInfo = remember(selectedCity, deliveryCities) {
+        CeliaCatalogData.findCityInfo(deliveryCities, selectedCity)
+    }
     var deliveryMethod by remember {
         mutableStateOf(if (cityInfo.hasCourier) "courier" else "kz_post")
     }
     var deliveryAddress by remember { mutableStateOf(initialAddress) }
     var paymentMethod by remember { mutableStateOf("kaspi") }
 
-    LaunchedEffect(selectedCity) {
-        val info = CeliaCatalogData.findCityInfo(selectedCity)
+    LaunchedEffect(selectedCity, deliveryCities) {
+        val info = CeliaCatalogData.findCityInfo(deliveryCities, selectedCity)
         if (deliveryMethod == "pickup" && !info.hasPickup) {
             deliveryMethod = if (info.hasCourier) "courier" else "kz_post"
         } else if (deliveryMethod == "courier" && !info.hasCourier) {
@@ -79,6 +83,7 @@ fun CheckoutScreen(
 
     if (showCityPicker) {
         DeliveryCityPickerDialog(
+            cities = deliveryCities,
             currentCityCanonical = selectedCity,
             onSelectCity = { chosenCanonical ->
                 selectedCity = chosenCanonical
@@ -103,13 +108,13 @@ fun CheckoutScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     val idempotencyKey = remember(items) { java.util.UUID.randomUUID().toString() }
 
-    val freeDeliveryThreshold = 30000
+    val freeDeliveryThreshold = cityInfo.freeCourierThresholdKzt
     val remainingForFreeDelivery = (freeDeliveryThreshold - subtotal).coerceAtLeast(0)
 
     val deliveryFee = when (deliveryMethod) {
         "pickup" -> 0
-        "kz_post" -> 2000
-        else -> if (subtotal >= 30000) 0 else 1500
+        "kz_post" -> cityInfo.kzPostFeeKzt
+        else -> if (subtotal >= cityInfo.freeCourierThresholdKzt) 0 else cityInfo.courierFeeKzt
     }
 
     val discount = promoDiscount
@@ -406,7 +411,7 @@ fun CheckoutScreen(
                                     appliedPromo = null
                                     promoDiscount = 0
                                     isPromoError = true
-                                    promoFeedback = err.localizedMessage ?: s.promoInvalid
+                                    promoFeedback = s.syncErrorText(err)
                                 }
                             isValidatingPromo = false
                         }
@@ -546,7 +551,7 @@ fun CheckoutScreen(
                                 )
                                 onConfirmCheckout(request)
                             }.onFailure { err ->
-                                errorMessage = err.localizedMessage ?: "Checkout error"
+                                errorMessage = s.syncErrorText(err)
                             }
                             isSubmitting = false
                         }

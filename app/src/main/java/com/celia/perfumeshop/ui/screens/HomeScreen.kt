@@ -183,7 +183,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = s.syncErrorFormat.format(catalogError),
+                                text = catalogError.orEmpty(),
                                 color = CeliaOldPriceRed,
                                 fontSize = 12.sp,
                                 modifier = Modifier.weight(1f)

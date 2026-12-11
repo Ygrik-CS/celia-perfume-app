@@ -394,7 +394,13 @@ interface AppStrings {
     val orderCompositionTitle: String
     val confirmOrderBtn: String
     val recipientAndAddressTitle: String
-    val syncErrorFormat: String
+    val syncErrNetwork: String
+    val syncErrAuth: String
+    val syncErrAccess: String
+    val syncErrRateLimit: String
+    val syncErrServer: String
+    val syncErrUnknown: String
+    val syncErrPartialLoad: String
     val errAuthEnterName: String
     val errAuthInvalidEmail: String
     val errAuthShortPassword: String
@@ -407,6 +413,35 @@ interface AppStrings {
     val errAuthResetFailedFormat: String
     val errReviewPublishFormat: String
     val errAuthRequired: String
+    val adminNewPerfumeTitle: String
+    val adminEditPerfumeTitle: String
+    val adminUploadingPhoto: String
+    val adminPhotoUploaded: String
+    val adminUploadPhotoBtn: String
+    val adminFieldName: String
+    val adminFieldBrand: String
+    val adminFieldPrice: String
+    val adminFieldOldPrice: String
+    val adminFieldStock: String
+    val adminFieldVolume: String
+    val adminFieldGender: String
+    val adminFieldFamily: String
+    val adminFieldSeasonIntensity: String
+    val adminFieldLongevity: String
+    val adminFieldNotes: String
+    val adminFieldAiTags: String
+    val adminFieldAllergens: String
+    val adminFieldFallbackCover: String
+    val adminFieldDescription: String
+    val adminFlagNew: String
+    val adminFlagBest: String
+    val adminFlagPremium: String
+    val adminErrNamePrice: String
+    val adminErrOldPriceLow: String
+    val adminSaving: String
+    val adminProductAddedFormat: String
+    val adminProductUpdatedFormat: String
+    val adminReviewDeleted: String
 }
 
 fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
@@ -762,7 +797,13 @@ private object RuStrings : AppStrings {
     override val statUsers = "Клиенты"
     override val selectedCountFormat = "Выбрано: %d"
     override val searchCatalogPlaceholder = "Поиск по каталогу..."
-    override val syncErrorFormat = "Ошибка синхронизации: %s"
+    override val syncErrNetwork = "Нет соединения с сервером. Проверьте интернет и попробуйте ещё раз."
+    override val syncErrAuth = "Сессия истекла. Войдите в аккаунт заново."
+    override val syncErrAccess = "Нет доступа к этому действию."
+    override val syncErrRateLimit = "Слишком много запросов. Попробуйте через минуту."
+    override val syncErrServer = "Сервер временно недоступен. Попробуйте позже."
+    override val syncErrUnknown = "Не удалось синхронизировать данные. Попробуйте ещё раз."
+    override val syncErrPartialLoad = "Часть данных не загрузилась. Потяните вниз, чтобы обновить."
     override val errAuthEnterName = "Введите ваше имя"
     override val errAuthInvalidEmail = "Введите корректный email"
     override val errAuthShortPassword = "Минимум 6 символов"
@@ -775,6 +816,35 @@ private object RuStrings : AppStrings {
     override val errAuthResetFailedFormat = "Не удалось отправить письмо: %s"
     override val errReviewPublishFormat = "Ошибка публикации отзыва: %s"
     override val errAuthRequired = "Необходима авторизация"
+    override val adminNewPerfumeTitle = "Новый парфюм"
+    override val adminEditPerfumeTitle = "Редактировать парфюм"
+    override val adminUploadingPhoto = "Загрузка в Supabase Storage..."
+    override val adminPhotoUploaded = "Фото загружено (выбрать другое)"
+    override val adminUploadPhotoBtn = "Загрузить фото флакона из галереи"
+    override val adminFieldName = "Название духов *"
+    override val adminFieldBrand = "Бренд *"
+    override val adminFieldPrice = "Цена (ТГ) *"
+    override val adminFieldOldPrice = "Старая цена"
+    override val adminFieldStock = "Склад (шт.)"
+    override val adminFieldVolume = "Объём (мл)"
+    override val adminFieldGender = "Категория (пол):"
+    override val adminFieldFamily = "Семейство аромата:"
+    override val adminFieldSeasonIntensity = "Сезон и интенсивность:"
+    override val adminFieldLongevity = "Стойкость"
+    override val adminFieldNotes = "Ноты (через запятую)"
+    override val adminFieldAiTags = "Теги характера для ИИ (через запятую)"
+    override val adminFieldAllergens = "Аллергены в составе:"
+    override val adminFieldFallbackCover = "Базовая обложка (если не загружено своё фото):"
+    override val adminFieldDescription = "Описание аромата"
+    override val adminFlagNew = "Новинка"
+    override val adminFlagBest = "Хит"
+    override val adminFlagPremium = "Премиум"
+    override val adminErrNamePrice = "Укажите название и корректную цену"
+    override val adminErrOldPriceLow = "Старая цена не может быть меньше текущей"
+    override val adminSaving = "Сохранение..."
+    override val adminProductAddedFormat = "Аромат «%s» добавлен в каталог"
+    override val adminProductUpdatedFormat = "Аромат «%s» обновлён"
+    override val adminReviewDeleted = "Отзыв удалён"
 }
 
 private object KzStrings : AppStrings {
@@ -1124,7 +1194,13 @@ private object KzStrings : AppStrings {
     override val statUsers = "Клиенттер"
     override val selectedCountFormat = "Таңдалды: %d"
     override val searchCatalogPlaceholder = "Каталогтан іздеу..."
-    override val syncErrorFormat = "Синхрондау қатесі: %s"
+    override val syncErrNetwork = "Серверге қосылу жоқ. Интернетті тексеріп, қайталап көріңіз."
+    override val syncErrAuth = "Сессия мерзімі бітті. Аккаунтқа қайта кіріңіз."
+    override val syncErrAccess = "Бұл әрекетке рұқсат жоқ."
+    override val syncErrRateLimit = "Сұраныс тым көп. Бір минуттан кейін қайталап көріңіз."
+    override val syncErrServer = "Сервер уақытша қолжетімсіз. Кейінірек қайталап көріңіз."
+    override val syncErrUnknown = "Деректерді синхрондау мүмкін болмады. Қайталап көріңіз."
+    override val syncErrPartialLoad = "Деректердің бір бөлігі жүктелмеді. Жаңарту үшін төмен тартыңыз."
     override val errAuthEnterName = "Атыңызды енгізіңіз"
     override val errAuthInvalidEmail = "Дұрыс email енгізіңіз"
     override val errAuthShortPassword = "Кемінде 6 таңба"
@@ -1137,6 +1213,35 @@ private object KzStrings : AppStrings {
     override val errAuthResetFailedFormat = "Хатты жіберу мүмкін болмады: %s"
     override val errReviewPublishFormat = "Пікірді жариялау қатесі: %s"
     override val errAuthRequired = "Авторизация қажет"
+    override val adminNewPerfumeTitle = "Жаңа парфюм"
+    override val adminEditPerfumeTitle = "Парфюмді өңдеу"
+    override val adminUploadingPhoto = "Supabase Storage-қа жүктелуде..."
+    override val adminPhotoUploaded = "Фото жүктелді (басқасын таңдау)"
+    override val adminUploadPhotoBtn = "Галереядан флакон фотосын жүктеу"
+    override val adminFieldName = "Парфюм атауы *"
+    override val adminFieldBrand = "Бренд *"
+    override val adminFieldPrice = "Бағасы (ТГ) *"
+    override val adminFieldOldPrice = "Ескі бағасы"
+    override val adminFieldStock = "Қойма (дана)"
+    override val adminFieldVolume = "Көлемі (мл)"
+    override val adminFieldGender = "Санат (жынысы):"
+    override val adminFieldFamily = "Хош иіс тобы:"
+    override val adminFieldSeasonIntensity = "Маусым және қарқындылық:"
+    override val adminFieldLongevity = "Тұрақтылық"
+    override val adminFieldNotes = "Ноталар (үтір арқылы)"
+    override val adminFieldAiTags = "ЖИ үшін мінез тегтері (үтір арқылы)"
+    override val adminFieldAllergens = "Құрамындағы аллергендер:"
+    override val adminFieldFallbackCover = "Негізгі мұқаба (өз фотосы жүктелмесе):"
+    override val adminFieldDescription = "Хош иіс сипаттамасы"
+    override val adminFlagNew = "Жаңа"
+    override val adminFlagBest = "Хит"
+    override val adminFlagPremium = "Премиум"
+    override val adminErrNamePrice = "Атауы мен дұрыс бағасын енгізіңіз"
+    override val adminErrOldPriceLow = "Ескі баға ағымдағыдан төмен болмауы керек"
+    override val adminSaving = "Сақталуда..."
+    override val adminProductAddedFormat = "«%s» хош иісі каталогқа қосылды"
+    override val adminProductUpdatedFormat = "«%s» хош иісі жаңартылды"
+    override val adminReviewDeleted = "Пікір жойылды"
 }
 
 private object EnStrings : AppStrings {
@@ -1486,7 +1591,13 @@ private object EnStrings : AppStrings {
     override val statUsers = "Clients"
     override val selectedCountFormat = "Selected: %d"
     override val searchCatalogPlaceholder = "Search catalog..."
-    override val syncErrorFormat = "Sync error: %s"
+    override val syncErrNetwork = "No connection to the server. Check your internet and try again."
+    override val syncErrAuth = "Your session has expired. Please sign in again."
+    override val syncErrAccess = "You don't have access to this action."
+    override val syncErrRateLimit = "Too many requests. Please try again in a minute."
+    override val syncErrServer = "The server is temporarily unavailable. Please try later."
+    override val syncErrUnknown = "Couldn't sync the data. Please try again."
+    override val syncErrPartialLoad = "Some data failed to load. Pull down to refresh."
     override val errAuthEnterName = "Enter your name"
     override val errAuthInvalidEmail = "Enter a valid email"
     override val errAuthShortPassword = "At least 6 characters"
@@ -1499,6 +1610,35 @@ private object EnStrings : AppStrings {
     override val errAuthResetFailedFormat = "Failed to send email: %s"
     override val errReviewPublishFormat = "Failed to publish review: %s"
     override val errAuthRequired = "Sign in required"
+    override val adminNewPerfumeTitle = "New perfume"
+    override val adminEditPerfumeTitle = "Edit perfume"
+    override val adminUploadingPhoto = "Uploading to Supabase Storage..."
+    override val adminPhotoUploaded = "Photo uploaded (choose another)"
+    override val adminUploadPhotoBtn = "Upload bottle photo from gallery"
+    override val adminFieldName = "Perfume name *"
+    override val adminFieldBrand = "Brand *"
+    override val adminFieldPrice = "Price (KZT) *"
+    override val adminFieldOldPrice = "Old price"
+    override val adminFieldStock = "Stock (pcs)"
+    override val adminFieldVolume = "Volume (ml)"
+    override val adminFieldGender = "Category (gender):"
+    override val adminFieldFamily = "Scent family:"
+    override val adminFieldSeasonIntensity = "Season & intensity:"
+    override val adminFieldLongevity = "Longevity"
+    override val adminFieldNotes = "Notes (comma-separated)"
+    override val adminFieldAiTags = "AI character tags (comma-separated)"
+    override val adminFieldAllergens = "Allergens:"
+    override val adminFieldFallbackCover = "Fallback cover (if no photo uploaded):"
+    override val adminFieldDescription = "Fragrance description"
+    override val adminFlagNew = "New"
+    override val adminFlagBest = "Bestseller"
+    override val adminFlagPremium = "Premium"
+    override val adminErrNamePrice = "Enter a name and valid price"
+    override val adminErrOldPriceLow = "Old price cannot be lower than current price"
+    override val adminSaving = "Saving..."
+    override val adminProductAddedFormat = "Fragrance \"%s\" added to catalog"
+    override val adminProductUpdatedFormat = "Fragrance \"%s\" updated"
+    override val adminReviewDeleted = "Review deleted"
 }
 
 

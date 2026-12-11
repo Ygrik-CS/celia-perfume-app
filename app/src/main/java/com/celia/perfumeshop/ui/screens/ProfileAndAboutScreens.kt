@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.celia.perfumeshop.data.CeliaCatalogData
+import com.celia.perfumeshop.data.DeliveryCityInfo
 import com.celia.perfumeshop.data.OrderItem
 import com.celia.perfumeshop.data.Perfume
 import com.celia.perfumeshop.ui.theme.*
@@ -129,6 +130,7 @@ fun ProfileScreen(
     isAdmin: Boolean,
     selectedCity: String,
     onChangeCity: (String) -> Unit,
+    deliveryCities: List<DeliveryCityInfo>,
     userPhone: String,
     userDefaultAddress: String,
     onUpdateContactInfo: (String, String) -> Unit,
@@ -158,6 +160,7 @@ fun ProfileScreen(
 
     if (showCityPicker) {
         DeliveryCityPickerDialog(
+            cities = deliveryCities,
             currentCityCanonical = selectedCity,
             onSelectCity = onChangeCity,
             onDismiss = { showCityPicker = false }
@@ -914,7 +917,7 @@ fun SettingsScreen(
                         scope.launch {
                             runCatching { onResetPassword(userEmail) }
                                 .onSuccess { statusMessage = s.changePasswordSentMsg }
-                                .onFailure { err -> statusMessage = s.syncErrorFormat.format(err.localizedMessage ?: "auth") }
+                                .onFailure { err -> statusMessage = s.syncErrorText(err) }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CeliaVioletDeep)

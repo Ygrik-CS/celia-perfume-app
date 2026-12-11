@@ -2,6 +2,7 @@ package com.celia.perfumeshop.data.remote
 
 import com.celia.perfumeshop.R
 import com.celia.perfumeshop.data.AdminAuditLogItem
+import com.celia.perfumeshop.data.DeliveryCityInfo
 import com.celia.perfumeshop.data.OrderItem
 import com.celia.perfumeshop.data.Perfume
 import com.celia.perfumeshop.data.PromoCodeItem
@@ -86,6 +87,33 @@ data class FavoriteDto(
     @SerialName("user_id") val userId: String,
     @SerialName("product_id") val productId: String
 )
+
+@Serializable
+data class DeliveryCityDto(
+    @SerialName("canonical_name") val canonicalName: String,
+    @SerialName("name_kz") val nameKz: String = "",
+    @SerialName("name_en") val nameEn: String = "",
+    @SerialName("is_popular") val isPopular: Boolean = false,
+    @SerialName("has_courier") val hasCourier: Boolean = false,
+    @SerialName("has_pickup") val hasPickup: Boolean = false,
+    @SerialName("has_kz_post") val hasKzPost: Boolean = false,
+    @SerialName("courier_fee_kzt") val courierFeeKzt: Int = 1500,
+    @SerialName("free_courier_threshold_kzt") val freeCourierThresholdKzt: Int = 30000,
+    @SerialName("kz_post_fee_kzt") val kzPostFeeKzt: Int = 2000
+) {
+    fun toDomain() = DeliveryCityInfo(
+        canonicalName = canonicalName,
+        nameKz = nameKz.ifBlank { canonicalName },
+        nameEn = nameEn.ifBlank { canonicalName },
+        isPopular = isPopular,
+        hasCourier = hasCourier,
+        hasPickup = hasPickup,
+        hasKzPost = hasKzPost,
+        courierFeeKzt = courierFeeKzt,
+        freeCourierThresholdKzt = freeCourierThresholdKzt,
+        kzPostFeeKzt = kzPostFeeKzt
+    )
+}
 
 @Serializable
 data class CartItemDto(

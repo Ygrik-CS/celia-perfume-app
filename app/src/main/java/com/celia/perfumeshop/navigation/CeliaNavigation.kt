@@ -55,6 +55,7 @@ val celiaBottomNavRoutes: Set<String> = celiaBottomNavItems.mapTo(linkedSetOf())
 fun NavGraphBuilder.celiaNavGraph(
     navController: NavHostController,
     catalog: List<Perfume>,
+    deliveryCities: List<DeliveryCityInfo>,
     isAuthenticated: () -> Boolean,
     isAdmin: () -> Boolean,
     getCity: () -> String,
@@ -200,6 +201,7 @@ fun NavGraphBuilder.celiaNavGraph(
         CheckoutScreen(
             items = cartItems,
             initialCity = getCity(),
+            deliveryCities = deliveryCities,
             initialRecipientName = getUserName(),
             initialPhone = getUserPhone(),
             initialAddress = getUserDefaultAddress(),
@@ -248,6 +250,7 @@ fun NavGraphBuilder.celiaNavGraph(
             isAdmin = isAdmin(),
             selectedCity = getCity(),
             onChangeCity = onChangeCity,
+            deliveryCities = deliveryCities,
             userPhone = getUserPhone(),
             userDefaultAddress = getUserDefaultAddress(),
             onUpdateContactInfo = onUpdateContactInfo,

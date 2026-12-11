@@ -11,6 +11,8 @@ import com.celia.perfumeshop.data.*
 import com.celia.perfumeshop.data.remote.AiSommelierOutcome
 import com.celia.perfumeshop.data.remote.CeliaAiService
 import com.celia.perfumeshop.data.remote.CeliaRepository
+import com.celia.perfumeshop.data.remote.SyncErrorKind
+import com.celia.perfumeshop.data.remote.toSyncErrorKind
 import com.celia.perfumeshop.ui.theme.AppLanguage
 import com.celia.perfumeshop.ui.theme.loadSavedDarkTheme
 import com.celia.perfumeshop.ui.theme.loadSavedLanguage
@@ -18,6 +20,7 @@ import com.celia.perfumeshop.ui.theme.localizeCityName
 import com.celia.perfumeshop.ui.theme.saveDarkTheme
 import com.celia.perfumeshop.ui.theme.saveLanguage
 import com.celia.perfumeshop.ui.theme.stringsFor
+import com.celia.perfumeshop.ui.theme.syncErrorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,6 +50,11 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
 
     val catalog = mutableStateListOf<Perfume>().apply {
         addAll(CeliaCatalogData.fallbackPerfumes)
+    }
+
+    /** Справочник городов: по умолчанию локальный, затем заменяется данными из БД. */
+    val deliveryCities = mutableStateListOf<DeliveryCityInfo>().apply {
+        addAll(CeliaCatalogData.deliveryCities)
     }
 
     var currentUser by mutableStateOf<UserSessionProfile?>(null)
@@ -98,8 +106,18 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun normalizeCity(raw: String): String {
-        val found = CeliaCatalogData.findCityInfo(raw)
+        val found = CeliaCatalogData.findCityInfo(deliveryCities, raw)
         return if (found.isDeliveryAvailable) found.canonicalName else "Алматы"
+    }
+
+    private suspend fun refreshDeliveryCities() {
+        runCatching { CeliaRepository.fetchDeliveryCities() }
+            .onSuccess { remoteCities ->
+                if (remoteCities.isNotEmpty()) {
+                    deliveryCities.clear()
+                    deliveryCities.addAll(remoteCities)
+                }
+            }
     }
 
     private fun defaultWelcomeMessage(items: List<Perfume>): ChatMessage {
@@ -154,13 +172,14 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                 .onFailure { err ->
                     userPhone = prevPhone
                     userDefaultAddress = prevAddress
-                    emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "profile"))
+                    emitSnackbar(currentStrings().syncErrorText(err))
                 }
         }
     }
 
     suspend fun loadCatalogAndReviews(includeInactive: Boolean = false) {
-        val errors = mutableListOf<String>()
+        refreshDeliveryCities()
+        val errors = mutableListOf<SyncErrorKind>()
         try {
             runCatching {
                 val remoteProducts = CeliaRepository.fetchProducts(includeInactive = includeInactive)
@@ -169,7 +188,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                     catalog.addAll(remoteProducts)
                 }
             }.onFailure { err ->
-                errors.add(err.localizedMessage ?: "каталог")
+                errors.add(err.toSyncErrorKind())
             }
 
             runCatching {
@@ -177,13 +196,13 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                 allReviews.clear()
                 allReviews.addAll(remoteReviews)
             }.onFailure { err ->
-                errors.add(err.localizedMessage ?: "отзывы")
+                errors.add(err.toSyncErrorKind())
             }
 
             if (errors.isNotEmpty()) {
-                val joined = errors.joinToString("; ")
-                catalogError = joined
-                emitSnackbar(currentStrings().syncErrorFormat.format(joined))
+                val message = currentStrings().syncErrorText(errors.first())
+                catalogError = message
+                emitSnackbar(message)
             } else {
                 catalogError = null
             }
@@ -194,50 +213,56 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun loadUserData(session: UserSessionProfile) {
         currentUser = session
-        selectedCity = normalizeCity(session.city)
         userPhone = session.phone
         userDefaultAddress = session.defaultAddress
+        // Сначала загружаем справочник городов, чтобы корректно определить город профиля.
         loadCatalogAndReviews(includeInactive = session.isAdmin)
+        selectedCity = normalizeCity(session.city)
 
-        val loadErrors = mutableListOf<String>()
+        val loadErrors = mutableSetOf<SyncErrorKind>()
         runCatching {
             val favs = CeliaRepository.fetchFavoriteIds(session.id)
             favoriteIds.clear()
             favoriteIds.addAll(favs)
-        }.onFailure { loadErrors.add("favorites") }
+        }.onFailure { loadErrors.add(it.toSyncErrorKind()) }
 
         runCatching {
             userAllergies = CeliaRepository.fetchUserAllergies(session.id)
-        }.onFailure { loadErrors.add("allergies") }
+        }.onFailure { loadErrors.add(it.toSyncErrorKind()) }
 
         runCatching {
             val loadedCart = CeliaRepository.fetchCart(session.id, catalog)
             cartItems.clear()
             cartItems.addAll(loadedCart)
-        }.onFailure { loadErrors.add("cart") }
+        }.onFailure { loadErrors.add(it.toSyncErrorKind()) }
 
         runCatching {
             val myOrders = CeliaRepository.fetchMyOrders(session.id)
             orders.clear()
             orders.addAll(myOrders)
-        }.onFailure { loadErrors.add("orders") }
+        }.onFailure { loadErrors.add(it.toSyncErrorKind()) }
 
         runCatching {
             val history = CeliaRepository.fetchChatHistory(session.id, catalog)
             chatMessages.clear()
             chatMessages.add(defaultWelcomeMessage(catalog))
             chatMessages.addAll(history)
-        }.onFailure { loadErrors.add("chat") }
+        }.onFailure { loadErrors.add(it.toSyncErrorKind()) }
 
         if (loadErrors.isNotEmpty()) {
-            emitSnackbar(currentStrings().syncErrorFormat.format(loadErrors.joinToString(", ")))
+            val message = if (SyncErrorKind.UNAUTHORIZED in loadErrors) {
+                currentStrings().syncErrAuth
+            } else {
+                currentStrings().syncErrPartialLoad
+            }
+            emitSnackbar(message)
         }
     }
 
     suspend fun onSplashReady(): Boolean {
         val restored = runCatching { CeliaRepository.restoreSession() }
             .onFailure { err ->
-                emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "session"))
+                emitSnackbar(currentStrings().syncErrorText(err))
             }
             .getOrNull()
 
@@ -283,7 +308,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun changeCity(nextCity: String) {
-        val cityInfo = CeliaCatalogData.findCityInfo(nextCity)
+        val cityInfo = CeliaCatalogData.findCityInfo(deliveryCities, nextCity)
         if (!cityInfo.isDeliveryAvailable) return
         val canonicalCity = cityInfo.canonicalName
         val previousCity = selectedCity
@@ -294,7 +319,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
             runCatching { CeliaRepository.updateUserCity(uid, canonicalCity) }
                 .onFailure { err ->
                     selectedCity = previousCity
-                    emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "city"))
+                    emitSnackbar(currentStrings().syncErrorText(err))
                 }
         }
     }
@@ -313,7 +338,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
             runCatching { CeliaRepository.saveUserAllergies(uid, updated) }
                 .onFailure { err ->
                     userAllergies = previousAllergies
-                    emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "allergens"))
+                    emitSnackbar(currentStrings().syncErrorText(err))
                 }
         }
     }
@@ -331,7 +356,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                     // Откат оптимистичного изменения при ошибке БД
                     if (shouldBeFav) favoriteIds.remove(productId)
                     else if (!favoriteIds.contains(productId)) favoriteIds.add(productId)
-                    emitSnackbar(s.syncErrorFormat.format(err.localizedMessage ?: "favorite"))
+                    emitSnackbar(s.syncErrorText(err))
                 }
         }
     }
@@ -358,7 +383,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                 .onFailure { err ->
                     cartItems.clear()
                     cartItems.addAll(snapshot)
-                    emitSnackbar(s.syncErrorFormat.format(err.localizedMessage ?: "cart"))
+                    emitSnackbar(s.syncErrorText(err))
                 }
         }
     }
@@ -389,7 +414,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
             }.onFailure { err ->
                 cartItems.clear()
                 cartItems.addAll(snapshot)
-                emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "cart"))
+                emitSnackbar(currentStrings().syncErrorText(err))
             }
         }
     }
@@ -419,7 +444,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                     if (cartItems.none { it.perfume.id == removed.perfume.id }) {
                         cartItems.add(idx.coerceIn(0, cartItems.size), removed)
                     }
-                    emitSnackbar(s.syncErrorFormat.format(err.localizedMessage ?: "cart"))
+                    emitSnackbar(s.syncErrorText(err))
                 }
         }
     }
@@ -436,7 +461,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             runCatching { CeliaRepository.setCartItemQuantity(uid, item.perfume.id, targetQty) }
                 .onFailure { err ->
-                    emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "cart"))
+                    emitSnackbar(currentStrings().syncErrorText(err))
                 }
         }
     }
@@ -463,7 +488,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                 if (newQty != oldItem.quantity) {
                     runCatching { CeliaRepository.setCartItemQuantity(uid, oldItem.perfume.id, newQty) }
                         .onFailure { err ->
-                            emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "cart"))
+                            emitSnackbar(currentStrings().syncErrorText(err))
                         }
                 }
             }
@@ -494,7 +519,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
 
         val freshOrders = runCatching { CeliaRepository.fetchMyOrders(uid) }
             .onFailure { err ->
-                emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "orders"))
+                emitSnackbar(currentStrings().syncErrorText(err))
             }
             .getOrNull()
         if (freshOrders != null) {
@@ -548,7 +573,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                 orders.addAll(freshOrders)
             }
             .onFailure { err ->
-                emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "orders"))
+                emitSnackbar(currentStrings().syncErrorText(err))
             }
     }
 
@@ -595,7 +620,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                                     recommendedIds = result.recommendedPerfumes.map { it.id }
                                 )
                             }.onFailure { err ->
-                                emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "chat"))
+                                emitSnackbar(currentStrings().syncErrorText(err))
                             }
                         }
                     }
@@ -647,7 +672,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
                 .onFailure { err ->
                     chatMessages.clear()
                     chatMessages.addAll(snapshot)
-                    emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "chat"))
+                    emitSnackbar(currentStrings().syncErrorText(err))
                 }
         }
     }
@@ -667,7 +692,7 @@ class CeliaAppViewModel(application: Application) : AndroidViewModel(application
             } catch (ce: CancellationException) {
                 throw ce
             } catch (err: Exception) {
-                emitSnackbar(currentStrings().syncErrorFormat.format(err.localizedMessage ?: "network"))
+                emitSnackbar(currentStrings().syncErrorText(err))
             } finally {
                 isRefreshing = false
             }

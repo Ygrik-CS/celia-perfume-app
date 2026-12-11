@@ -164,7 +164,10 @@ data class DeliveryCityInfo(
     val isPopular: Boolean = false,
     val hasCourier: Boolean = true,
     val hasPickup: Boolean = false,
-    val hasKzPost: Boolean = true
+    val hasKzPost: Boolean = true,
+    val courierFeeKzt: Int = 1500,
+    val freeCourierThresholdKzt: Int = 30000,
+    val kzPostFeeKzt: Int = 2000
 ) {
     val isDeliveryAvailable: Boolean
         get() = hasCourier || hasPickup || hasKzPost
@@ -209,14 +212,16 @@ object CeliaCatalogData {
         DeliveryCityInfo("Экибастуз", "Екібастұз", "Ekibastuz", hasCourier = false, hasPickup = false, hasKzPost = false)
     )
 
-    fun findCityInfo(raw: String): DeliveryCityInfo {
+    fun findCityInfo(cities: List<DeliveryCityInfo>, raw: String): DeliveryCityInfo {
         val clean = raw.trim()
-        return deliveryCities.firstOrNull { city ->
+        return cities.firstOrNull { city ->
             city.canonicalName.equals(clean, ignoreCase = true) ||
                 city.nameKz.equals(clean, ignoreCase = true) ||
                 city.nameEn.equals(clean, ignoreCase = true)
-        } ?: deliveryCities.first()
+        } ?: cities.firstOrNull { it.isDeliveryAvailable } ?: deliveryCities.first()
     }
+
+    fun findCityInfo(raw: String): DeliveryCityInfo = findCityInfo(deliveryCities, raw)
 
     val localDrawableChoices = listOf(
         "perfume_velvet_rose" to "Velvet Rose",

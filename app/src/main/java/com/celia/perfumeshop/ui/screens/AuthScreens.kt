@@ -63,12 +63,27 @@ fun CeliaWaveCanvas(modifier: Modifier = Modifier) {
 fun CeliaBrandLogo(modifier: Modifier = Modifier) {
     val s = LocalAppStrings.current
     Image(
-        painter = painterResource(id = R.drawable.celia_logo_rose),
+        painter = painterResource(id = R.drawable.celia_logo_emblem),
         contentDescription = s.a11yBrandLogo,
         contentScale = ContentScale.Crop,
         modifier = modifier
             .clip(CircleShape)
             .border(2.dp, Color.White.copy(alpha = 0.75f), CircleShape)
+    )
+}
+
+/** Полный логотип-постер для splash-экрана (эмблема + «Celia PARFUMERIE»). */
+@Composable
+fun CeliaSplashLogo(modifier: Modifier = Modifier) {
+    val s = LocalAppStrings.current
+    val shape = RoundedCornerShape(32.dp)
+    Image(
+        painter = painterResource(id = R.drawable.celia_logo_rose),
+        contentDescription = s.a11yBrandLogo,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .clip(shape)
+            .border(1.dp, Color.White.copy(alpha = 0.45f), shape)
     )
 }
 
@@ -95,16 +110,12 @@ fun SplashScreen(
     ) {
         CeliaWaveCanvas(modifier = Modifier.fillMaxSize())
         if (showBrand) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CeliaBrandLogo(modifier = Modifier.size(108.dp))
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "Celia",
-                    fontSize = 46.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CeliaIndigoText
-                )
-            }
+            CeliaSplashLogo(
+                modifier = Modifier
+                    .fillMaxWidth(0.72f)
+                    .widthIn(max = 320.dp)
+                    .aspectRatio(1f)
+            )
         }
     }
 }
@@ -299,7 +310,7 @@ fun AuthScreen(
                             "Invalid login credentials" in raw -> s.errAuthInvalidCredentials
                             "Email not confirmed" in raw -> s.errAuthEmailNotConfirmed
                             "User already registered" in raw -> s.errAuthUserExists
-                            else -> raw.ifBlank { s.errAuthConnection }
+                            else -> s.syncErrorText(err)
                         }
                     }
                     isSubmitting = false
@@ -362,7 +373,7 @@ fun AuthScreen(
                                 }
                                 .onFailure {
                                     isServerError = true
-                                    serverMessage = s.errAuthResetFailedFormat.format(it.localizedMessage.orEmpty())
+                                    serverMessage = s.errAuthResetFailedFormat.format(s.syncErrorText(it))
                                 }
                         }
                     }
