@@ -18,21 +18,38 @@ data class Perfume(
     val season: String,
     val isPremium: Boolean,
     val description: String,
-    @DrawableRes val imageRes: Int = R.drawable.ic_perfume_bottle,
+    val descriptionKz: String? = null,
+    val descriptionEn: String? = null,
+    @param:DrawableRes val imageRes: Int = R.drawable.ic_perfume_bottle,
+    val imageUrl: String? = null,
+    val localDrawableName: String? = null,
     val rating: Double,
     val isNew: Boolean = false,
-    val isBestSeller: Boolean = false
-)
+    val isBestSeller: Boolean = false,
+    val stock: Int = 15,
+    val volumeMl: Int = 50,
+    val intensity: String = "Средняя",
+    val characterTags: List<String> = emptyList(),
+    val isActive: Boolean = true
+) {
+    fun localizedDescription(langCode: String): String = when (langCode) {
+        "KZ" -> descriptionKz?.takeIf { it.isNotBlank() } ?: description
+        "EN" -> descriptionEn?.takeIf { it.isNotBlank() } ?: description
+        else -> description
+    }
+}
 
-data class UserPreferencesProfile(
-    val favoriteGender: String = "Женские",
-    val favoriteFamilies: Set<String> = setOf("Ванильные", "Цветочные"),
-    val allergies: Set<String> = emptySet(),
-    val maxBudgetKzt: Int = 45000,
-    val intensityResult: String = "Нежный цветочный шлейф",
-    val resultDescription: String = "Вам подходят сбалансированные композиции с мягкой стойкостью, прозрачными верхними нотами и комфортным дневным шлейфом.",
-    val quizCompleted: Boolean = false
-)
+data class UserSessionProfile(
+    val id: String,
+    val email: String,
+    val fullName: String,
+    val city: String = "Almaty",
+    val phone: String = "",
+    val defaultAddress: String = "",
+    val role: String = "user"
+) {
+    val isAdmin: Boolean get() = role == "admin"
+}
 
 data class CartItem(
     val perfume: Perfume,
@@ -40,36 +57,181 @@ data class CartItem(
 )
 
 data class OrderItem(
+    val dbId: String = "",
     val id: String,
+    val userId: String = "",
     val dateText: String,
     val itemsSummary: String,
     val totalKzt: Int,
-    val status: String
+    val status: String,
+    val deliveryCity: String = "Almaty",
+    val deliveryAddress: String = "Стандартная доставка",
+    val customerName: String = "",
+    val customerEmail: String = "",
+    val recipientName: String = "",
+    val recipientPhone: String = "",
+    val deliveryMethod: String = "courier",
+    val paymentMethod: String = "kaspi",
+    val promoCode: String? = null,
+    val deliveryFeeKzt: Int = 0,
+    val discountKzt: Int = 0,
+    val comment: String = "",
+    val createdAtIso: String = ""
+)
+
+data class TopProductStat(
+    val productName: String,
+    val totalQty: Int,
+    val totalRevenueKzt: Long
+)
+
+data class PromoCodeItem(
+    val id: String,
+    val code: String,
+    val discountType: String, // "percent" | "fixed"
+    val discountValue: Int,
+    val minOrderKzt: Int = 0,
+    val maxUses: Int? = null,
+    val maxUsesPerUser: Int = 1,
+    val usedCount: Int = 0,
+    val expiresAt: String? = null,
+    val isActive: Boolean = true
+)
+
+data class PromoValidationResult(
+    val valid: Boolean,
+    val code: String = "",
+    val discountKzt: Int = 0,
+    val discountType: String = "",
+    val discountValue: Int = 0,
+    val errorMessage: String = ""
+)
+
+data class AdminAuditLogItem(
+    val id: String,
+    val actorEmail: String,
+    val action: String,
+    val entityType: String,
+    val entityId: String,
+    val entityName: String,
+    val oldSummary: String,
+    val newSummary: String,
+    val canRestoreProduct: Boolean,
+    val dateText: String
+)
+
+data class CheckoutRequest(
+    val deliveryCity: String,
+    val deliveryAddress: String,
+    val recipientName: String,
+    val recipientPhone: String,
+    val deliveryMethod: String, // "courier" | "pickup" | "kz_post"
+    val paymentMethod: String,  // "kaspi" | "card" | "cash"
+    val promoCode: String? = null,
+    val comment: String = "",
+    val idempotencyKey: String = java.util.UUID.randomUUID().toString()
 )
 
 data class ReviewItem(
     val id: String,
+    val userId: String = "",
+    val productId: String = "",
     val author: String,
     val rating: Int,
-    val comment: String
+    val comment: String,
+    val dateText: String = "",
+    val isVerifiedPurchase: Boolean = false
 )
 
 data class ChatMessage(
     val id: String,
     val text: String,
     val isFromUser: Boolean,
-    val recommendedPerfumes: List<Perfume> = emptyList()
+    val recommendedPerfumes: List<Perfume> = emptyList(),
+    val followUpSuggestions: List<String> = emptyList()
 )
 
 data class CategoryBannerItem(
     val title: String,
     val filterValue: String,
-    @DrawableRes val imageRes: Int
+    @param:DrawableRes val imageRes: Int
 )
+
+data class DeliveryCityInfo(
+    val canonicalName: String,
+    val nameKz: String,
+    val nameEn: String,
+    val isPopular: Boolean = false,
+    val hasCourier: Boolean = true,
+    val hasPickup: Boolean = false,
+    val hasKzPost: Boolean = true
+) {
+    val isDeliveryAvailable: Boolean
+        get() = hasCourier || hasPickup || hasKzPost
+
+    fun displayName(langCode: String): String = when (langCode) {
+        "KZ" -> nameKz
+        "EN" -> nameEn
+        else -> canonicalName
+    }
+}
 
 object CeliaCatalogData {
     val availableAllergens = listOf("Ваниль", "Мускус", "Цитрусы", "Уд", "Жасмин", "Корица")
     val availableFamilies = listOf("Ванильные", "Фруктовые", "Цветочные", "Древесные", "Свежие", "Восточные")
+    val availableGenders = listOf("Женские", "Мужские", "Унисекс")
+    val availableSeasons = listOf("Всесезонный", "Весна", "Лето", "Осень", "Зима")
+    val availableIntensities = listOf("Лёгкая", "Средняя", "Насыщенная")
+    val availableOrderStatuses = listOf("Оформлен", "В обработке", "Отправлен", "Доставлен", "Отменён")
+
+    val deliveryCities: List<DeliveryCityInfo> = listOf(
+        // Популярные города
+        DeliveryCityInfo("Алматы", "Алматы", "Almaty", isPopular = true, hasCourier = true, hasPickup = true, hasKzPost = true),
+        DeliveryCityInfo("Астана", "Астана", "Astana", isPopular = true, hasCourier = true, hasPickup = false, hasKzPost = true),
+        DeliveryCityInfo("Шымкент", "Шымкент", "Shymkent", isPopular = true, hasCourier = true, hasPickup = false, hasKzPost = true),
+        // Остальные города (по алфавиту)
+        DeliveryCityInfo("Актау", "Ақтау", "Aktau", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Актобе", "Ақтөбе", "Aktobe", hasCourier = true, hasKzPost = true),
+        DeliveryCityInfo("Атырау", "Атырау", "Atyrau", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Жезказган", "Жезқазған", "Zhezkazgan", hasCourier = false, hasPickup = false, hasKzPost = false),
+        DeliveryCityInfo("Караганда", "Қарағанды", "Karaganda", hasCourier = true, hasKzPost = true),
+        DeliveryCityInfo("Кокшетау", "Көкшетау", "Kokshetau", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Костанай", "Қостанай", "Kostanay", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Кызылорда", "Қызылорда", "Kyzylorda", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Павлодар", "Павлодар", "Pavlodar", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Петропавловск", "Петропавл", "Petropavl", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Семей", "Семей", "Semey", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Талдыкорган", "Талдықорған", "Taldykorgan", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Тараз", "Тараз", "Taraz", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Туркестан", "Түркістан", "Turkistan", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Уральск", "Орал", "Oral", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Усть-Каменогорск", "Өскемен", "Oskemen", hasCourier = false, hasKzPost = true),
+        DeliveryCityInfo("Экибастуз", "Екібастұз", "Ekibastuz", hasCourier = false, hasPickup = false, hasKzPost = false)
+    )
+
+    fun findCityInfo(raw: String): DeliveryCityInfo {
+        val clean = raw.trim()
+        return deliveryCities.firstOrNull { city ->
+            city.canonicalName.equals(clean, ignoreCase = true) ||
+                city.nameKz.equals(clean, ignoreCase = true) ||
+                city.nameEn.equals(clean, ignoreCase = true)
+        } ?: deliveryCities.first()
+    }
+
+    val localDrawableChoices = listOf(
+        "perfume_velvet_rose" to "Velvet Rose",
+        "perfume_nectar_lumiere" to "Nectar Lumière",
+        "perfume_santal_silk" to "Santal Silk",
+        "perfume_celeste_neroli" to "Céleste Neroli",
+        "perfume_noir_oud" to "Noir Oud",
+        "perfume_peony_blush" to "Peony Blush",
+        "perfume_fig_amber" to "Fig & Amber",
+        "perfume_cedar_bergamot" to "Cedar & Bergamot",
+        "perfume_jasmine_cream" to "Jasmine Cream",
+        "perfume_aqua_mint" to "Aqua Mint",
+        "perfume_spiced_cardamom" to "Spiced Cardamom",
+        "perfume_caramel_pear" to "Caramel Pear"
+    )
 
     val menuCategories = listOf(
         CategoryBannerItem("Женская парфюмерия", "Женские", R.drawable.perfume_velvet_rose),
@@ -77,10 +239,12 @@ object CeliaCatalogData {
         CategoryBannerItem("Унисекс коллекции", "Унисекс", R.drawable.perfume_santal_silk),
         CategoryBannerItem("Цветочные и пудровые", "Цветочные", R.drawable.perfume_peony_blush),
         CategoryBannerItem("Свежие и цитрусовые", "Свежие", R.drawable.perfume_celeste_neroli),
-        CategoryBannerItem("Восточные и пряные", "Восточные", R.drawable.perfume_spiced_cardamom)
+        CategoryBannerItem("Восточные и пряные", "Восточные", R.drawable.perfume_spiced_cardamom),
+        CategoryBannerItem("Древесные и нишевые", "Древесные", R.drawable.perfume_cedar_bergamot)
     )
 
-    val perfumes = listOf(
+    // Локальный резервный каталог на случай первого запуска без сети
+    val fallbackPerfumes = listOf(
         Perfume(
             id = "p1",
             name = "Velvet Rose & Vanilla",
@@ -95,30 +259,13 @@ object CeliaCatalogData {
             longevity = "Высокая (8–12 ч)",
             season = "Зима",
             isPremium = false,
-            description = "Тёплый сладкий аромат с мягким ванильным шлейфом, спелой грушей и лепестками дамасской розы. Подходит для вечерних выходов и прохладной погоды.",
+            description = "Тёплый сладкий аромат с мягким ванильным шлейфом, спелой грушей и лепестками дамасской розы.",
             imageRes = R.drawable.perfume_velvet_rose,
+            localDrawableName = "perfume_velvet_rose",
             rating = 4.9,
             isNew = true,
-            isBestSeller = true
-        ),
-        Perfume(
-            id = "p2",
-            name = "Nectar Lumière",
-            brand = "Celia Privé",
-            gender = "Женские",
-            priceKzt = 34500,
-            oldPriceKzt = 41000,
-            category = "Женские",
-            scentFamily = "Фруктовые",
-            notes = listOf("Персик", "Ваниль", "Жасмин", "Амбра"),
-            allergens = listOf("Ваниль", "Жасмин"),
-            longevity = "Средняя (5–7 ч)",
-            season = "Зима",
-            isPremium = true,
-            description = "Сочный фруктово-ванильный эликсир с нежным жасмином и тёплой амбровой базой.",
-            imageRes = R.drawable.perfume_nectar_lumiere,
-            rating = 4.8,
-            isNew = true
+            isBestSeller = true,
+            characterTags = listOf("романтичная", "вечерний", "подарок девушке")
         ),
         Perfume(
             id = "p3",
@@ -134,85 +281,13 @@ object CeliaCatalogData {
             longevity = "Высокая (8–12 ч)",
             season = "Всесезонный",
             isPremium = true,
-            description = "Спокойный древесно-пудровый унисекс аромат без тяжёлых аллергенов, идеальный для офиса и повседневного стиля.",
+            description = "Спокойный древесно-пудровый унисекс аромат без тяжёлых аллергенов, идеальный для офиса и IT.",
             imageRes = R.drawable.perfume_santal_silk,
+            localDrawableName = "perfume_santal_silk",
             rating = 4.7,
             isNew = true,
-            isBestSeller = true
-        ),
-        Perfume(
-            id = "p4",
-            name = "Céleste Neroli",
-            brand = "Maison Celia",
-            gender = "Унисекс",
-            priceKzt = 24500,
-            oldPriceKzt = 28900,
-            category = "Унисекс",
-            scentFamily = "Свежие",
-            notes = listOf("Нероли", "Бергамот", "Белый чай", "Мускус"),
-            allergens = listOf("Цитрусы", "Мускус"),
-            longevity = "Средняя (5–7 ч)",
-            season = "Весна",
-            isPremium = false,
-            description = "Лёгкий цитрусово-цветочный аромат с нотами белого чая и свежего бергамота.",
-            imageRes = R.drawable.perfume_celeste_neroli,
-            rating = 4.6,
-            isNew = true
-        ),
-        Perfume(
-            id = "p5",
-            name = "Noir Oud Elixir",
-            brand = "Celia Privé",
-            gender = "Мужские",
-            priceKzt = 52000,
-            oldPriceKzt = 59000,
-            category = "Мужские",
-            scentFamily = "Восточные",
-            notes = listOf("Уд", "Корица", "Табак", "Амбра"),
-            allergens = listOf("Уд", "Корица"),
-            longevity = "Высокая (8–12 ч)",
-            season = "Зима",
-            isPremium = true,
-            description = "Насыщенный восточно-пряный аромат с глубоким аккордом уда и тёплой корицы.",
-            imageRes = R.drawable.perfume_noir_oud,
-            rating = 4.9,
-            isBestSeller = true
-        ),
-        Perfume(
-            id = "p6",
-            name = "Peony Blush Veil",
-            brand = "Maison Celia",
-            gender = "Женские",
-            priceKzt = 29800,
-            oldPriceKzt = 34000,
-            category = "Женские",
-            scentFamily = "Цветочные",
-            notes = listOf("Пион", "Личи", "Белый мускус"),
-            allergens = listOf("Мускус"),
-            longevity = "Средняя (5–7 ч)",
-            season = "Весна",
-            isPremium = false,
-            description = "Нежный пионово-фруктовый аромат с прозрачным весенним звучанием.",
-            imageRes = R.drawable.perfume_peony_blush,
-            rating = 4.8,
-            isBestSeller = true
-        ),
-        Perfume(
-            id = "p7",
-            name = "Fig & Amber Dew",
-            brand = "Verbena House",
-            gender = "Унисекс",
-            priceKzt = 31500,
-            category = "Унисекс",
-            scentFamily = "Фруктовые",
-            notes = listOf("Инжир", "Зелёный лист", "Амбра"),
-            allergens = emptyList(),
-            longevity = "Средняя (5–7 ч)",
-            season = "Осень",
-            isPremium = false,
-            description = "Мягкий инжирно-древесный аромат без распространённых аллергенов.",
-            imageRes = R.drawable.perfume_fig_amber,
-            rating = 4.7
+            isBestSeller = true,
+            characterTags = listOf("спокойный", "айтишник", "минимализм", "офис")
         ),
         Perfume(
             id = "p8",
@@ -228,156 +303,17 @@ object CeliaCatalogData {
             longevity = "Высокая (8–12 ч)",
             season = "Осень",
             isPremium = false,
-            description = "Свеже-древесный мужской аромат с чистым цитрусовым стартом.",
+            description = "Универсальный свеже-древесный мужской аромат с чистым цитрусовым стартом.",
             imageRes = R.drawable.perfume_cedar_bergamot,
+            localDrawableName = "perfume_cedar_bergamot",
             rating = 4.6,
-            isBestSeller = true
-        ),
-        Perfume(
-            id = "p9",
-            name = "Jasmine Cream Soufflé",
-            brand = "Celia Privé",
-            gender = "Женские",
-            priceKzt = 38500,
-            category = "Женские",
-            scentFamily = "Цветочные",
-            notes = listOf("Жасмин", "Сливочная ваниль", "Сандал"),
-            allergens = listOf("Жасмин", "Ваниль"),
-            longevity = "Высокая (8–12 ч)",
-            season = "Весна",
-            isPremium = true,
-            description = "Кремовый жасминово-ванильный аромат в подарочном флаконе.",
-            imageRes = R.drawable.perfume_jasmine_cream,
-            rating = 4.8
-        ),
-        Perfume(
-            id = "p10",
-            name = "Aqua Mint Breeze",
-            brand = "Verbena House",
-            gender = "Унисекс",
-            priceKzt = 22900,
-            oldPriceKzt = 26500,
-            category = "Унисекс",
-            scentFamily = "Свежие",
-            notes = listOf("Мята", "Лайм", "Морской аккорд"),
-            allergens = listOf("Цитрусы"),
-            longevity = "Лёгкая (3–4 ч)",
-            season = "Лето",
-            isPremium = false,
-            description = "Освежающий летний аромат с прохладной мятой и цитрусовой цедрой.",
-            imageRes = R.drawable.perfume_aqua_mint,
-            rating = 4.5
-        ),
-        Perfume(
-            id = "p11",
-            name = "Spiced Cardamom Gold",
-            brand = "Atelier Nord",
-            gender = "Мужские",
-            priceKzt = 46500,
-            category = "Мужские",
-            scentFamily = "Восточные",
-            notes = listOf("Кардамон", "Корица", "Кедр"),
-            allergens = listOf("Корица"),
-            longevity = "Высокая (8–12 ч)",
-            season = "Зима",
-            isPremium = true,
-            description = "Пряно-древесный аромат с тёплым кардамоном и корицей.",
-            imageRes = R.drawable.perfume_spiced_cardamom,
-            rating = 4.8
-        ),
-        Perfume(
-            id = "p12",
-            name = "Caramel Pear Whisper",
-            brand = "Maison Celia",
-            gender = "Женские",
-            priceKzt = 27900,
-            oldPriceKzt = 31900,
-            category = "Женские",
-            scentFamily = "Фруктовые",
-            notes = listOf("Груша", "Карамель", "Белый кедр"),
-            allergens = emptyList(),
-            longevity = "Средняя (5–7 ч)",
-            season = "Осень",
-            isPremium = false,
-            description = "Сладковато-фруктовый аромат со спелой грушей и мягкой карамелью.",
-            imageRes = R.drawable.perfume_caramel_pear,
-            rating = 4.7,
-            isNew = true
-        )
-    )
-
-    val initialReviews = mapOf(
-        "p1" to listOf(
-            ReviewItem("r1", "Irina", 5, "Очень понравился аромат: мягкая ваниль и роза держатся весь день без тяжести."),
-            ReviewItem("r2", "Theodosius", 5, "Брал в подарок, шлейф красивый и деликатный, упаковка на высоте.")
-        ),
-        "p3" to listOf(
-            ReviewItem("r3", "Алина", 5, "Идеальный спокойный аромат на каждый день, совсем не душит.")
+            isBestSeller = true,
+            characterTags = listOf("подарок брату", "активный", "классика")
         )
     )
 
     fun hasAllergenConflict(perfume: Perfume, allergies: Set<String>): Boolean {
         if (allergies.isEmpty()) return false
         return perfume.allergens.any { it in allergies } || perfume.notes.any { it in allergies }
-    }
-
-    fun getRecommendations(catalog: List<Perfume>, profile: UserPreferencesProfile): List<Perfume> {
-        val safeCatalog = catalog.filter { !hasAllergenConflict(it, profile.allergies) }
-        val pool = safeCatalog.ifEmpty { catalog }
-        return pool.sortedByDescending { item ->
-            var score = 0
-            if (item.priceKzt <= profile.maxBudgetKzt) score += 4
-            if (item.scentFamily in profile.favoriteFamilies) score += 4
-            if (item.gender == profile.favoriteGender) score += 3
-            else if (item.gender == "Унисекс") score += 1
-            if (item.isBestSeller || item.isNew) score += 1
-            score
-        }
-    }
-
-    fun answerAssistant(
-        prompt: String,
-        catalog: List<Perfume>,
-        profile: UserPreferencesProfile
-    ): Pair<String, List<Perfume>> {
-        val text = prompt.lowercase()
-        val safePool = catalog.filter { !hasAllergenConflict(it, profile.allergies) }.ifEmpty { catalog }
-
-        val budgetMatch = Regex("""(\d[\d\s]{2,})\s*(тенге|тг|₸)?""").find(text)
-        val explicitBudget = budgetMatch?.groupValues?.get(1)?.replace(" ", "")?.toIntOrNull()
-        val effectiveBudget = explicitBudget ?: profile.maxBudgetKzt
-
-        val scored = safePool.map { item ->
-            var score = 0
-            if (item.priceKzt <= effectiveBudget) score += 3
-            if (item.scentFamily in profile.favoriteFamilies) score += 3
-            if (item.gender == profile.favoriteGender) score += 2
-            if (("женск" in text || "девуш" in text) && item.gender == "Женские") score += 3
-            if (("мужск" in text) && item.gender == "Мужские") score += 3
-            if (("унисекс" in text) && item.gender == "Унисекс") score += 3
-            if (("зим" in text || "холод" in text) && item.season in listOf("Зима", "Всесезонный")) score += 2
-            if (("лет" in text || "свеж" in text) && item.scentFamily == "Свежие") score += 2
-            if (("сладк" in text || "ванил" in text) && item.scentFamily in listOf("Ванильные", "Фруктовые")) score += 2
-            if (("подарок" in text || "подарит" in text) && (item.isPremium || item.isBestSeller)) score += 2
-            item to score
-        }.filter { it.second > 0 }
-            .sortedByDescending { it.second }
-            .map { it.first }
-            .filter { it.priceKzt <= effectiveBudget }
-            .take(3)
-
-        val recommended = scored.ifEmpty {
-            safePool.filter { it.priceKzt <= effectiveBudget }.take(2).ifEmpty { safePool.take(2) }
-        }
-
-        val allergyNote = if (profile.allergies.isNotEmpty()) {
-            " (исключены аллергены: ${profile.allergies.joinToString()})"
-        } else {
-            ""
-        }
-
-        val reply = "Подобрала ароматы по вашему профилю и бюджету до $effectiveBudget ТГ$allergyNote:\n" +
-                recommended.joinToString("\n") { "• ${it.name} (${it.brand}) — ${it.priceKzt} ТГ" }
-        return reply to recommended
     }
 }
